@@ -63,9 +63,10 @@ async function run(v) {
   const diag = () => js(`[...document.querySelectorAll('[popover]')].map(e=>e.textContent).join('|')`);
   await wc.loadURL(app.fullLunaUrl); await js(`document.documentElement.dataset.pad='{"none":1,"b":[],"a":[0,0,0,0]}';0`); await wait(600);
   fakeMenu('padTest'); await pad([3]); await wait(700); assert.match(await diag(), /PROVA PAD[^]*tasti 3[^]*Passati a Luna: 1/); await shot('provapad'); fakeMenu('padTest'); await wait(500); assert.equal(await diag(), ''); await pad(); ok('prova pad');
+  console.log('webgl', await js(`!!document.createElement('canvas').getContext('webgl')`));
   await pad([16]); await wait(1300); assert(v.menuOpen); await pad(); await wait(150); await tap(1); assert(!v.menuOpen); ok('tasto guida tenuto apre il menu');
   await js(`addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='x'});0`);
   await wc.loadURL(app.fullLunaUrl); await wait(500); assert.equal(await js('conn>=0'), true); ok('home raggiungibile anche con la conferma di uscita');
   await js(`addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='x'});0`);
-  console.log('E2E superato, ora SIGTERM'); process.kill(process.pid, 'SIGTERM'); await wait(5000); throw new Error('SIGTERM non chiude');
+  console.log('E2E superato, ora L3+R3 per 3 secondi'); if (process.env.USCITA_PAD) await pad([10, 11]); else process.kill(process.pid, 'SIGTERM'); await wait(5000); throw new Error('SIGTERM non chiude');
 }

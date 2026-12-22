@@ -11,7 +11,9 @@ const REGIONS = {
 };
 const MAJOR = process.versions.chrome.split('.')[0];
 const ZOOMS = [0.8, 1, 1.25, 1.5];
-const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, mode: 'auto', video: 'auto' };
+const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, mode: 'auto', 
+  // Su ARM (Retroid) il driver grafico puo' bloccare tutto il sistema: si parte senza scheda grafica.
+  video: process.arch === 'arm64' ? 'minima' : 'auto' };
 // dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
 const MODES = { auto: 'Automatici', pad: 'Solo controller', mouse: 'Solo mouse' };
 const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Software', minima: 'Senza scheda grafica' };
@@ -22,7 +24,18 @@ if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
 if (!ZOOMS.includes(cfg.zoom)) cfg.zoom = 1;
 if (!MODES[cfg.mode]) cfg.mode = DEFAULTS.mode;
 if (!VIDEO[cfg.video]) cfg.video = DEFAULTS.video;
+// Una nuova versione riparte dalla modalita' video normale.
+const VERSION = app.getVersion();
+if (cfg.version !== VERSION) { cfg.version = VERSION; cfg.video = DEFAULTS.video; }
+function saferVideo() {
+  const steps = Object.keys(VIDEO), i = steps.indexOf(cfg.video);
+  if (i === steps.length - 1) return false;
+  cfg.video = steps[i + 1]; save();
+  console.error(`Full-Luna: riavvio in modalita' "${cfg.video}"`);
+  return true;
+}
 const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
+if (process.env.FULL_LUNA_CRASH) saferVideo();   // l'app e' caduta di colpo: lo segnala avvio.sh
 const home = () => app.fullLunaUrl || REGIONS[cfg.region][1];
 const userAgent = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${MAJOR}.0.0.0 Safari/537.36`;
 
@@ -33,7 +46,7 @@ if (cfg.video === 'forza') {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
   app.commandLine.appendSwitch('enable-features', 'AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks');
 } else if (cfg.video !== 'auto') app.commandLine.appendSwitch('disable-accelerated-video-decode');
-if (cfg.video === 'minima') app.disableHardwareAcceleration();
+if (cfg.video === 'minima') { app.disableHardwareAcceleration(); app.commandLine.appendSwitch('enable-unsafe-swiftshader'); }
 
 const AMAZON = /(^|\.)amazon\.(it|com|co\.uk|de|fr|es|ca)$/;
 const parse = (u) => { try { return new URL(u); } catch { return null; } };
@@ -203,6 +216,7 @@ ipcMain.on('pl:pad', (e, m) => {
   const z = v.wc.getZoomFactor(), x = Math.round((+m.x || 0) * z), y = Math.round((+m.y || 0) * z);
   const nav = (n) => v.menuOpen && v.menu.webContents.send('pl:menu', { nav: n });
   switch (m.type) {
+    case 'quit': quit(); return;
     case 'menu': setMenu(v, !v.menuOpen); break;
     case 'up': case 'down': case 'ok': nav(m.type); break;
     case 'back': if (v.menuOpen) act(v, 'close'); break;
@@ -252,15 +266,18 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { const v = [...views.values()][0]; if (v) { v.win.show(); v.win.focus(); } });
   app.on('window-all-closed', quit);
-  const started = cfg.video;
+  // Quando Steam chiude il gioco termina tutti i processi insieme, e la grafica puo' sparire un attimo
+  // prima dell'app: non e' un crash. Si aspetta quindi per vedere se ci stanno chiudendo.
+  let gpuTimer = null;
   app.on('child-process-gone', (_e, d) => {
-    if (d.type !== 'GPU' || quitting || !['crashed', 'abnormal-exit', 'launch-failed'].includes(d.reason)) return;
-    const steps = Object.keys(VIDEO), i = steps.indexOf(started);
-    console.error(`Full-Luna: grafica in crash (${d.reason} ${d.exitCode}) in modalita' "${started}"`);
-    if (i === steps.length - 1) return;
-    cfg.video = steps[i + 1]; save(); quitting = true;
-    console.error(`Full-Luna: riavvio in modalita' "${cfg.video}"`);
-    app.exit(75);   // avvio.sh riavvia
+    if (d.type !== 'GPU' || gpuTimer || !['crashed', 'abnormal-exit', 'launch-failed'].includes(d.reason)) return;
+    gpuTimer = setTimeout(() => {
+      gpuTimer = null;
+      if (quitting) return;
+      console.error(`Full-Luna: grafica in crash (${d.reason} ${d.exitCode}) in modalita' "${cfg.video}"`);
+      if (!saferVideo()) return;
+      quitting = true; app.exit(75);   // avvio.sh riavvia
+    }, 700);
   });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
   app.whenReady().then(() => {

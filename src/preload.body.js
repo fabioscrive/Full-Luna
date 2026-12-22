@@ -97,6 +97,7 @@ if (init) {
       if (stick || down(16)) {
         if (!comboSince) comboSince = t;
         if (!comboDone && t - comboSince > (stick ? 500 : 1000)) { comboDone = true; send('menu'); }
+        if (t - comboSince > 3000) { comboSince = t; send('quit'); }   // uscita d'emergenza
       } else { comboSince = 0; comboDone = false; }
 
       // Visualizza + Menu tenuti: passa da controller a mouse e viceversa

@@ -33,8 +33,8 @@ Si fa una volta sola, in **modalità Desktop**. Non serve la password di amminis
 
 Dalla pagina [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest) scarica il file per il tuo dispositivo:
 
-- **Steam Deck o PC:** `Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz`
-- **Retroid Pocket con Armada OS:** `Full-Luna-1.0.5-Retroid-ARM64.tar.gz`
+- **Steam Deck o PC:** `Full-Luna-1.0.6-SteamDeck-x86_64.tar.gz`
+- **Retroid Pocket con Armada OS:** `Full-Luna-1.0.6-Retroid-ARM64.tar.gz`
 
 ### 2. Installa
 
@@ -43,13 +43,13 @@ Apri **Konsole**, incolla il comando per il tuo dispositivo e premi Invio.
 Steam Deck o PC:
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.6-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 Retroid Pocket con Armada OS:
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.6-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 Alla fine deve comparire "Installato in …/Applications/Full-Luna".
@@ -98,7 +98,7 @@ Per cancellare anche l'accesso ad Amazon e le impostazioni: `rm -rf ~/.config/Fu
 In Desktop Mode, download the package for your device from [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest), then run in Konsole (use the `Retroid-ARM64` file name on Retroid Pocket with Armada OS):
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.6-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu.
@@ -108,6 +108,7 @@ In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and p
 | Tasto | Azione |
 | --- | --- |
 | L3 + R3 tenuti mezzo secondo, o F10 | Menu di Full-Luna! |
+| L3 + R3 tenuti tre secondi | Esce subito |
 | Visualizza + Menu tenuti mezzo secondo | Passa da "Solo controller" a "Solo mouse" |
 | Stick sinistro, con il cursore attivo | Muove il cursore |
 | A / X, con il cursore attivo | Clic sinistro / destro |
