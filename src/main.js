@@ -1,0 +1,241 @@
+'use strict';
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, powerSaveBlocker } = require('electron');
+const fs = require('fs');
+const path = require('path');
+
+// ---------- impostazioni ----------
+const REGIONS = {
+  it: ['Italia', 'https://luna.amazon.it/'], us: ['Stati Uniti', 'https://luna.amazon.com/'],
+  uk: ['Regno Unito', 'https://luna.amazon.co.uk/'], de: ['Germania', 'https://luna.amazon.de/'],
+  fr: ['Francia', 'https://luna.amazon.fr/'], es: ['Spagna', 'https://luna.amazon.es/'], ca: ['Canada', 'https://luna.amazon.ca/'],
+};
+const MAJOR = process.versions.chrome.split('.')[0];
+const ZOOMS = [0.8, 1, 1.25, 1.5];
+const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, hwDecode: true };
+const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
+let cfg = { ...DEFAULTS };
+try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch {}
+if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
+if (!ZOOMS.includes(cfg.zoom)) cfg.zoom = 1;
+const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
+const home = () => app.fullLunaUrl || REGIONS[cfg.region][1];
+const userAgent = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${MAJOR}.0.0.0 Safari/537.36`;
+
+// ---------- Chromium ----------
+app.commandLine.appendSwitch('ozone-platform', 'x11');       // gamescope ospita le app tramite XWayland
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+if (cfg.hwDecode) {
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  app.commandLine.appendSwitch('enable-features', 'AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks');
+} else app.commandLine.appendSwitch('disable-accelerated-video-decode');
+
+const AMAZON = /(^|\.)amazon\.(it|com|co\.uk|de|fr|es|ca)$/;
+const parse = (u) => { try { return new URL(u); } catch { return null; } };
+const isAmazon = (u) => { const x = parse(u); return !!x && ((x.protocol === 'https:' && AMAZON.test(x.hostname)) || (!!app.fullLunaUrl && u.startsWith(new URL(app.fullLunaUrl).origin))); };
+const isLuna = (u) => { const x = parse(u); return !!x && isAmazon(u) && (x.hostname.startsWith('luna.') || !!app.fullLunaUrl) && !x.pathname.startsWith('/ap/'); };
+
+const ERROR = path.join(__dirname, 'error.html');
+const views = new Map(); // webContents.id della pagina -> stato della finestra
+const stateOf = (v) => ({ swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, menu: v.menuOpen, cursor: v.cursor,
+  errorPage: v.error, blocked: v.menuOpen || v.cursor });
+function push(v) {
+  if (v.win.isDestroyed()) return;
+  for (const f of v.wc.mainFrame.framesInSubtree) { try { f.send('pl:state', stateOf(v)); } catch {} }
+}
+
+function menuItems(v) {
+  const yes = (b) => b ? 'Sì' : 'No';
+  return [
+    { id: 'close', label: 'Riprendi' },
+    { id: 'lunaMenu', label: 'Menu di Luna in partita' },
+    { id: 'cursor', label: 'Cursore con lo stick', value: yes(v.cursor) },
+    { id: 'keyboard', label: 'Tastiera di Steam' },
+    { id: 'home', label: 'Torna alla home di Luna' },
+    { id: 'reload', label: 'Ricarica la pagina' },
+    ...(v.child ? [{ id: 'closeWindow', label: 'Chiudi questa finestra' }] : []),
+    { id: 'stats', label: 'Statistiche dello stream', value: yes(cfg.stats) },
+    { id: 'swap', label: 'Scambia A/B e X/Y', value: yes(cfg.swap) },
+    { id: 'allPads', label: 'Filtro pad doppi', value: yes(!cfg.allPads) },
+    { id: 'zoom', label: 'Zoom', value: Math.round(cfg.zoom * 100) + '%' },
+    { id: 'region', label: 'Paese', value: REGIONS[cfg.region][0] },
+    { id: 'hwDecode', label: 'Video hardware (al riavvio)', value: yes(cfg.hwDecode) },
+    { id: 'quit', label: 'Esci da Full-Luna!' },
+  ];
+}
+const next = (arr, x) => arr[(arr.indexOf(x) + 1) % arr.length];
+
+function setMenu(v, open) {
+  if (v.splash) return;
+  if (v.menuOpen === open || v.win.isDestroyed()) return;
+  v.menuOpen = open;
+  if (open) { layout(v); v.menu.webContents.send('pl:menu', { items: menuItems(v), reset: true }); }
+  v.menu.setVisible(open);
+  v.wc.focus();
+  push(v);
+}
+function layout(v) { const [width, height] = v.win.getContentSize(); v.menu.setBounds({ x: 0, y: 0, width, height }); if (v.splash) v.splash.setBounds({ x: 0, y: 0, width, height }); }
+function steamKeyboard() { shell.openExternal('steam://open/keyboard').catch(() => {}); }
+function key(wc, keyCode, modifiers = []) {
+  wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
+}
+
+function act(v, id) {
+  const { wc } = v;
+  let keep = false;
+  switch (id) {
+    case 'lunaMenu': setMenu(v, false); key(wc, 'Tab', ['shift']); break;
+    case 'cursor': v.cursor = !v.cursor; v.cursorManual = true; break;
+    case 'keyboard': setMenu(v, false); setTimeout(steamKeyboard, 150); break;
+    case 'home': wc.loadURL(home()).catch(() => {}); break;
+    case 'reload': v.error ? wc.loadURL(home()).catch(() => {}) : wc.reload(); break;
+    case 'closeWindow': v.win.close(); return;
+    case 'stats': cfg.stats = !cfg.stats; keep = true; break;
+    case 'swap': cfg.swap = !cfg.swap; keep = true; break;
+    case 'allPads': cfg.allPads = !cfg.allPads; keep = true; break;
+    case 'zoom': cfg.zoom = next(ZOOMS, cfg.zoom); wc.setZoomFactor(cfg.zoom); keep = true; break;
+    case 'region': cfg.region = next(Object.keys(REGIONS), cfg.region); v.reopen = true; keep = true; break;
+    case 'hwDecode': cfg.hwDecode = !cfg.hwDecode; keep = true; break;
+    case 'quit': quit(); return;
+  }
+  save();
+  if (keep) { v.menu.webContents.send('pl:menu', { items: menuItems(v) }); push(v); return; }
+  // il paese si applica quando si chiude il menu
+  if (v.reopen) { v.reopen = false; wc.loadURL(home()).catch(() => {}); }
+  setMenu(v, false); push(v);
+}
+
+function applyAgent() {
+  const ua = userAgent();
+  session.fromPartition('persist:luna').setUserAgent(ua, 'it-IT,it,en-US,en');
+  for (const v of views.values()) v.wc.setUserAgent(ua);
+}
+
+function wire(win, child) {
+  const wc = win.webContents;
+  const v = { win, wc, child, menuOpen: false, cursor: false, cursorManual: false, error: false };
+  views.set(wc.id, v);
+  v.menu = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'menu-preload.js'), sandbox: true, contextIsolation: true } });
+  v.menu.setBackgroundColor('#00000000');
+  v.menu.webContents.loadFile(path.join(__dirname, 'menu.html'));
+  v.menu.setVisible(false);
+  win.contentView.addChildView(v.menu);
+  if (!child) {                                   // schermata di avvio, finche' Luna non e' pronta
+    v.splash = new WebContentsView({ webPreferences: { sandbox: true } });
+    v.splash.setBackgroundColor('#0b0f1e');
+    v.splash.webContents.loadFile(path.join(__dirname, 'avvio.html'));
+    win.contentView.addChildView(v.splash);
+    const born = Date.now();
+    const hide = () => setTimeout(() => {
+      if (!v.splash || win.isDestroyed()) return;
+      win.contentView.removeChildView(v.splash); v.splash.webContents.close(); v.splash = null; wc.focus();
+    }, Math.max(0, 1800 - (Date.now() - born)));
+    wc.once('did-stop-loading', hide); setTimeout(hide, 12000);
+  }
+  layout(v);
+  win.on('resize', () => layout(v));
+  const id = wc.id;
+  win.on('closed', () => { views.delete(id); try { v.menu.webContents.close(); } catch {} });
+
+  wc.on('did-navigate', (_e, url) => {
+    v.error = url.startsWith('file:');
+    // Dentro Luna comanda il pad; login e collegamento account sono pagine da mouse.
+    const luna = isLuna(url);
+    if (luna !== v.wasLuna) v.cursorManual = false;
+    v.wasLuna = luna;
+    if (!v.cursorManual) v.cursor = !luna && !v.error;
+    push(v);
+  });
+  wc.on('dom-ready', () => { wc.setZoomFactor(cfg.zoom); push(v); });
+  wc.on('did-fail-load', (_e, code, _d, _u, isMain) => { if (isMain && code !== -3) wc.loadFile(ERROR); });
+  wc.on('will-prevent-unload', (e) => e.preventDefault());   // consente home, ricarica e chiusura anche in partita
+  wc.on('render-process-gone', () => { if (!win.isDestroyed()) wc.loadURL(home()).catch(() => {}); });
+  wc.on('will-navigate', (e) => { if (parse(e.url)?.protocol !== 'https:' && !isAmazon(e.url)) e.preventDefault(); });
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    const k = input.key;
+    if (k === 'F10') { e.preventDefault(); setMenu(v, !v.menuOpen); return; }
+    if (v.menuOpen) {
+      e.preventDefault();
+      const nav = { ArrowUp: 'up', ArrowDown: 'down', Enter: 'ok' }[k];
+      if (nav) v.menu.webContents.send('pl:menu', { nav });
+      if (k === 'Escape') act(v, 'close');
+    } else if (v.error && k === 'Enter') wc.loadURL(home()).catch(() => {});
+  });
+  wc.setWindowOpenHandler(({ url }) => {
+    if (isLuna(url)) { wc.loadURL(url).catch(() => {}); return { action: 'deny' }; }
+    // collegamento account (Ubisoft, GOG...): serve una vera finestra figlia
+    if (parse(url)?.protocol === 'https:' || url === 'about:blank' || isAmazon(url)) return { action: 'allow', overrideBrowserWindowOptions: windowOptions() };
+    return { action: 'deny' };
+  });
+  wc.on('did-create-window', (w) => wire(w, true));
+  return v;
+}
+
+const windowOptions = () => ({
+  width: 1280, height: 800, fullscreen: true, backgroundColor: '#0b0f1e', title: 'Full-Luna!', autoHideMenuBar: true,
+  webPreferences: { preload: path.join(__dirname, 'preload.js'), partition: 'persist:luna', sandbox: true, contextIsolation: true,
+    nodeIntegration: false, nodeIntegrationInSubFrames: true, backgroundThrottling: false, spellcheck: false },
+});
+
+// ---------- messaggi dal pad ----------
+ipcMain.on('pl:init', (e) => {
+  const v = views.get(e.sender.id);
+  const s = v ? stateOf(v) : { swap: cfg.swap, allPads: cfg.allPads, stats: false, menu: false, cursor: false, blocked: false };
+  e.returnValue = s;
+});
+ipcMain.on('pl:pad', (e, m) => {
+  const v = views.get(e.sender.id);
+  if (!v || e.senderFrame !== e.sender.mainFrame || !m) return;
+  const z = v.wc.getZoomFactor(), x = Math.round((+m.x || 0) * z), y = Math.round((+m.y || 0) * z);
+  const nav = (n) => v.menuOpen && v.menu.webContents.send('pl:menu', { nav: n });
+  switch (m.type) {
+    case 'menu': setMenu(v, !v.menuOpen); break;
+    case 'up': case 'down': case 'ok': nav(m.type); break;
+    case 'back': if (v.menuOpen) act(v, 'close'); break;
+    case 'retry': if (v.error) v.wc.loadURL(home()).catch(() => {}); break;
+  }
+  if (!v.cursor || v.menuOpen) return;
+  switch (m.type) {
+    case 'move': v.wc.sendInputEvent({ type: 'mouseMove', x, y }); break;
+    case 'press': v.wc.focus(); v.wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 }); break;
+    case 'release': v.wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); break;
+    case 'scroll': v.wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: 0, deltaY: +m.dy || 0, canScroll: true }); break;
+    case 'history-back': if (v.wc.navigationHistory.canGoBack()) v.wc.navigationHistory.goBack(); break;
+    case 'keyboard': steamKeyboard(); break;
+  }
+});
+ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu.webContents.id === e.sender.id) return act(v, id); });
+
+// Durante una partita la pagina puo' chiedere "vuoi davvero uscire?": Electron non mostra la domanda
+// e annulla la chiusura, lasciando l'app aperta. Qui si salva la sessione e si esce comunque.
+let quitting = false;
+function quit() {
+  if (quitting) return;
+  quitting = true; save();
+  const bye = () => app.exit(0);
+  setTimeout(bye, 1500);
+  const ses = session.fromPartition('persist:luna');
+  ses.flushStorageData();
+  ses.cookies.flushStore().then(() => setTimeout(bye, 200), bye);
+}
+
+// ---------- avvio ----------
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { const v = [...views.values()][0]; if (v) { v.win.show(); v.win.focus(); } });
+  app.on('window-all-closed', quit);
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
+  app.whenReady().then(() => {
+    const ses = session.fromPartition('persist:luna');
+    const OK = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']);
+    ses.setPermissionRequestHandler((wc, perm, cb, d) => cb(OK.has(perm) && isAmazon(d.requestingUrl || wc.getURL())));
+    ses.setPermissionCheckHandler((_wc, perm, origin) => OK.has(perm) && isAmazon(origin));
+    ses.setSpellCheckerEnabled(false);
+    applyAgent();
+    powerSaveBlocker.start('prevent-display-sleep');
+    const v = wire(new BrowserWindow(windowOptions()), false);
+    v.wc.setUserAgent(userAgent());
+    v.wc.loadURL(home()).catch(() => {});
+    app.emit('fullLuna-ready', v);
+  });
+}
