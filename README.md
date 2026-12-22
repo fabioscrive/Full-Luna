@@ -18,19 +18,88 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 <img src="docs/menu.png" width="640" alt="Menu di Full-Luna!">
 
+## Stato
+
+| Dispositivo | Pacchetto | Stato |
+| --- | --- | --- |
+| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.0.5 |
+| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Playable**: provata con la 1.0.0, la 1.0.5 è da confermare |
+
 ## Installazione
 
-1. Dalla pagina **Releases** scarica il pacchetto per il tuo dispositivo:
-   - `SteamDeck-x86_64` per Steam Deck e PC;
-   - `Retroid-ARM64` per console ARM, come Retroid con Armada OS.
-2. In modalità Desktop apri Konsole nella cartella dei download ed esegui:
+Si fa una volta sola, in **modalità Desktop**. Non serve la password di amministratore.
 
-   ```bash
-   tar -xzf Full-Luna-*.tar.gz && bash Full-Luna/installa.sh
-   ```
+### 1. Scarica
 
-3. Se non compare in Steam: **Giochi > Aggiungi un gioco non di Steam > Sfoglia** e scegli `Applications/Full-Luna/full-luna` nella tua cartella Home.
-4. Nelle impostazioni controller scegli il modello **Gamepad**.
+Dalla pagina [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest) scarica il file per il tuo dispositivo:
+
+- **Steam Deck o PC:** `Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz`
+- **Retroid e altre console ARM:** `Full-Luna-1.0.5-Retroid-ARM64.tar.gz`
+
+### 2. Installa
+
+Apri **Konsole**, incolla il comando per il tuo dispositivo e premi Invio.
+
+Steam Deck o PC:
+
+```bash
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+```
+
+Retroid:
+
+```bash
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
+```
+
+Alla fine deve comparire "Installato in …/Applications/Full-Luna".
+
+### 3. Aggiungila a Steam
+
+1. In Steam apri **Giochi > Aggiungi un gioco non di Steam alla mia libreria > Sfoglia**.
+2. Scegli **Tutti i file** come tipo di file e vai in `Applications/Full-Luna`, nella tua cartella Home (sulla Deck: `/home/deck/Applications/Full-Luna`).
+3. Seleziona **`full-luna`**, non `full-luna-bin`, e conferma.
+
+Le copertine per la libreria sono nella cartella `grafica-steam`.
+
+### 4. Primo avvio
+
+1. Torna in **modalità Gioco** e apri **Libreria > Non di Steam**.
+2. Premi l'icona del controller e scegli il modello **Gamepad**.
+3. Avvia l'app e accedi ad Amazon: lo stick sinistro muove il cursore, A clicca, Y apre la tastiera.
+4. Se Luna confonde pad e mouse, tieni premuti L3 + R3 e imposta **Comandi: Solo controller**.
+
+### Aggiornare
+
+Scarica la nuova versione e ripeti il passo 2. La voce in Steam e l'accesso ad Amazon restano.
+
+### Disinstallare
+
+```bash
+rm -rf ~/Applications/Full-Luna ~/.local/share/applications/full-luna.desktop
+```
+
+Per cancellare anche l'accesso ad Amazon e le impostazioni: `rm -rf ~/.config/Full-Luna`. Poi togli la voce dalla libreria di Steam.
+
+## Se qualcosa non va
+
+| Problema | Soluzione |
+| --- | --- |
+| Luna non vede il pad | Scegli il modello Gamepad in Steam e premi un tasto. Dal menu, **Prova pad** mostra che cosa arriva all'app |
+| Tasti doppi o comandi confusi | Menu > **Comandi: Solo controller** |
+| A e B invertiti | Menu > **Scambia A/B e X/Y** |
+| Video a scatti | Menu > cambia **Video**, poi riavvia l'app |
+| L'app non si apre | Avviala da Konsole con `~/Applications/Full-Luna/full-luna` e apri una segnalazione in [Issues](https://github.com/fabioscrive/Full-Luna/issues) con il messaggio che vedi |
+
+## Installation (English)
+
+In Desktop Mode, download the package for your device from [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest), then run in Konsole (use the `Retroid-ARM64` file name on ARM handhelds):
+
+```bash
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+```
+
+In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu.
 
 ## Comandi
 
