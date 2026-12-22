@@ -49,6 +49,11 @@ async function run(v) {
   await wc.loadURL(app.fullLunaUrl); await wait(500); assert(!v.cursor); ok('di nuovo in Luna: cursore spento');
   const u = app.fullLunaUrl; app.fullLunaUrl = 'http://127.0.0.1:1/'; await wc.loadURL(app.fullLunaUrl).catch(() => {}); await wait(800); assert(v.error); await shot('errore');
   app.fullLunaUrl = u; await tap(0); await wait(1500); assert(!v.error); assert.equal(await wc.getTitle(), 'finta Luna'); ok('senza rete: errore, A riprova');
+  console.log('permessi', await js(`Promise.all(['keyboard-lock','pointer-lock'].map(n=>navigator.permissions.query({name:n}).then(r=>n+'='+r.state,e=>n+' '+e.message))).then(r=>r.join(' '))`));
+  console.log('blocchi', await js(`(async()=>{const r=[];await document.documentElement.requestFullscreen().catch(e=>r.push('fs '+e));await navigator.keyboard.lock().then(()=>r.push('tastiera ok'),e=>r.push('tastiera '+e));await Promise.resolve(document.body.requestPointerLock()).then(()=>r.push('mouse ok'),e=>r.push('mouse '+e));document.exitPointerLock();return r.join(' | ')})()`)); await js('document.exitFullscreen()');
+  const diag = () => js(`[...document.querySelectorAll('[popover]')].map(e=>e.textContent).join('|')`);
+  await wc.loadURL(app.fullLunaUrl); await js(`document.documentElement.dataset.pad='{"none":1,"b":[],"a":[0,0,0,0]}';0`); await wait(600);
+  fakeMenu('padTest'); await pad([3]); await wait(700); assert.match(await diag(), /PROVA PAD[^]*tasti 3[^]*Passati a Luna: 1/); await shot('provapad'); fakeMenu('padTest'); await wait(500); assert.equal(await diag(), ''); await pad(); ok('prova pad');
   await pad([16]); await wait(1300); assert(v.menuOpen); await pad(); await wait(150); await tap(1); assert(!v.menuOpen); ok('tasto guida tenuto apre il menu');
   await js(`addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='x'});0`);
   await wc.loadURL(app.fullLunaUrl); await wait(500); assert.equal(await js('conn>=0'), true); ok('home raggiungibile anche con la conferma di uscita');

@@ -68,7 +68,9 @@ function padShim(opts) {
     return chosen.map((p, i) => ({ index: slots.indexOf(keys[i]), raw: p, ...normalize(p) }));
   }
 
-  if (opts.role === 'lib') return { read, state };
+  if (opts.role === 'lib') return { read, state,
+    raw: () => Array.from(native() || []).filter(Boolean).map((p) => ({ id: p.id, mapping: p.mapping,
+      on: p.buttons.map((b, i) => (b.pressed ? i : -1)).filter((i) => i >= 0) })) };
 
   // ---- dentro la pagina ----
   const GP = window.Gamepad && window.Gamepad.prototype || Object.prototype;

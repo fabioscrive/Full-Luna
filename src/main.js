@@ -11,7 +11,7 @@ const REGIONS = {
 };
 const MAJOR = process.versions.chrome.split('.')[0];
 const ZOOMS = [0.8, 1, 1.25, 1.5];
-const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, video: 'auto' };
+const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, video: 'auto' };
 // dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
 const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Software', minima: 'Senza scheda grafica' };
 const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
@@ -40,7 +40,7 @@ const isLuna = (u) => { const x = parse(u); return !!x && isAmazon(u) && (x.host
 
 const ERROR = path.join(__dirname, 'error.html');
 const views = new Map(); // webContents.id della pagina -> stato della finestra
-const stateOf = (v) => ({ swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, menu: v.menuOpen, cursor: v.cursor,
+const stateOf = (v) => ({ swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, padTest: cfg.padTest, menu: v.menuOpen, cursor: v.cursor,
   errorPage: v.error, blocked: v.menuOpen || v.cursor });
 function push(v) {
   if (v.win.isDestroyed()) return;
@@ -58,6 +58,7 @@ function menuItems(v) {
     { id: 'reload', label: 'Ricarica la pagina' },
     ...(v.child ? [{ id: 'closeWindow', label: 'Chiudi questa finestra' }] : []),
     { id: 'stats', label: 'Statistiche dello stream', value: yes(cfg.stats) },
+    { id: 'padTest', label: 'Prova pad', value: yes(cfg.padTest) },
     { id: 'swap', label: 'Scambia A/B e X/Y', value: yes(cfg.swap) },
     { id: 'allPads', label: 'Filtro pad doppi', value: yes(!cfg.allPads) },
     { id: 'zoom', label: 'Zoom', value: Math.round(cfg.zoom * 100) + '%' },
@@ -94,6 +95,7 @@ function act(v, id) {
     case 'reload': v.error ? wc.loadURL(home()).catch(() => {}) : wc.reload(); break;
     case 'closeWindow': v.win.close(); return;
     case 'stats': cfg.stats = !cfg.stats; keep = true; break;
+    case 'padTest': cfg.padTest = !cfg.padTest; keep = true; break;
     case 'swap': cfg.swap = !cfg.swap; keep = true; break;
     case 'allPads': cfg.allPads = !cfg.allPads; keep = true; break;
     case 'zoom': cfg.zoom = next(ZOOMS, cfg.zoom); wc.setZoomFactor(cfg.zoom); keep = true; break;
@@ -208,6 +210,15 @@ ipcMain.on('pl:pad', (e, m) => {
     case 'keyboard': steamKeyboard(); break;
   }
 });
+// Pad visti dal kernel: serve a capire se manca a monte (Steam) o nel browser.
+ipcMain.handle('pl:devices', () => {
+  try {
+    return fs.readFileSync('/proc/bus/input/devices', 'utf8').split('\n\n').filter((b) => /Handlers=.*\bjs\d/.test(b)).map((b) => {
+      const m = /Vendor=(\w+) Product=(\w+)/.exec(b) || [];
+      return `${(/Name="(.*)"/.exec(b) || [])[1]} (${m[1]}:${m[2]})`;
+    }).join(', ');
+  } catch { return '?'; }
+});
 ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu.webContents.id === e.sender.id) return act(v, id); });
 
 // Durante una partita la pagina puo' chiedere "vuoi davvero uscire?": Electron non mostra la domanda
@@ -241,7 +252,7 @@ else {
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
   app.whenReady().then(() => {
     const ses = session.fromPartition('persist:luna');
-    const OK = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']);
+    const OK = new Set(['fullscreen', 'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']);
     ses.setPermissionRequestHandler((wc, perm, cb, d) => cb(OK.has(perm) && isAmazon(d.requestingUrl || wc.getURL())));
     ses.setPermissionCheckHandler((_wc, perm, origin) => OK.has(perm) && isAmazon(origin));
     ses.setSpellCheckerEnabled(false);

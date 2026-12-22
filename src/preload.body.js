@@ -8,7 +8,7 @@ if (init) {
   contextBridge.executeInMainWorld({ func: padShim, args: [{ role: 'patch', channel, ...init }] });
 
   let ui = { ...init };
-  let cursor = null, bar = null;
+  let cursor = null, bar = null, diag = null, devices = '', seen = false;
   const pos = { x: innerWidth / 2, y: innerHeight / 2 };
   const toPage = (m) => document.dispatchEvent(new CustomEvent(channel, { detail: JSON.stringify(m) }));
 
@@ -24,7 +24,7 @@ if (init) {
     // richiamato di continuo: riporta l'elemento sopra a video a schermo intero e finestre modali
     try { if (el.matches(':popover-open')) return; el.showPopover(); } catch {}
   }
-  document.addEventListener('fullscreenchange', () => { for (const el of [cursor, bar]) { try { el && el.hidePopover(); } catch {} } }, true);
+  document.addEventListener('fullscreenchange', () => { for (const el of [cursor, bar, diag]) { try { el && el.hidePopover(); } catch {} } }, true);
 
   function drawCursor(on) {
     if (!on) { if (cursor) cursor.remove(); return; }
@@ -52,6 +52,22 @@ if (init) {
     if (init.stats) toPage({ stats: true });
     const prev = {};
     let comboSince = 0, comboDone = false, repeatAt = 0, lastT = performance.now();
+    // Avviso se il pad manca, e pagina di prova: che cosa vede il sistema e che cosa arriva all'app.
+    const born = performance.now();
+    setInterval(async () => {
+      const raw = lib.raw();
+      if (raw.length) seen = true;
+      const missing = !seen && !ui.cursor && !ui.errorPage && performance.now() - born > 6000;
+      if (!ui.padTest && !missing) { if (diag) { diag.remove(); diag = null; } return; }
+      devices = await ipcRenderer.invoke('pl:devices').catch(() => '?');
+      if (!diag) diag = floating({ left: '12px', bottom: '12px', padding: '12px 16px', borderRadius: '8px', maxWidth: '92vw',
+        background: 'rgba(12,15,30,.94)', color: '#fff', font: '17px/1.45 sans-serif', whiteSpace: 'pre-wrap' });
+      diag.textContent = (missing ? 'Full-Luna! non vede il pad. Premi un tasto.\nSe non basta: tasto STEAM > impostazioni controller > modello "Gamepad".\n' : 'PROVA PAD\n') +
+        'Pad nel sistema: ' + (devices || 'nessuno') + '\n' +
+        'Pad ricevuti: ' + (raw.map((p) => p.id + (p.mapping ? '' : ' [grezzo]') + (p.on.length ? ' tasti ' + p.on.join(',') : '')).join('\n   ') || 'nessuno') +
+        (ui.padTest ? '\nPassati a Luna: ' + lib.read().length : '');
+      show(diag);
+    }, 300);
     const send = (type, data) => ipcRenderer.send('pl:pad', { type, ...data });
     setInterval(() => {
       const t = performance.now(), dt = Math.min(50, t - lastT) / 1000; lastT = t;
