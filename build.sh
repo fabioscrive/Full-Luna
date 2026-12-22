@@ -10,6 +10,7 @@ for r in "x86_64 SteamDeck-x86_64 linux-unpacked" "arm64 Retroid-ARM64 linux-arm
   set -- $r
   T=$(mktemp -d); D="$T/Full-Luna"; mkdir "$D"
   cp -r "dist/$3" "$D/app-$1"
+  mv "$D/app-$1/full-luna" "$D/app-$1/full-luna-bin"; cp avvio.sh "$D/app-$1/full-luna"; chmod +x "$D/app-$1/full-luna"
   cp dist-extra/* LICENSE LICENZE-TERZI.md "$D/"; cp build/icon.png "$D/full-luna.png"; cp -r grafica-steam "$D/"
   tar -C "$T" -czf "dist/Full-Luna-$V-$2.tar.gz" Full-Luna
 done

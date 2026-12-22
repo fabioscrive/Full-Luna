@@ -11,23 +11,27 @@ const REGIONS = {
 };
 const MAJOR = process.versions.chrome.split('.')[0];
 const ZOOMS = [0.8, 1, 1.25, 1.5];
-const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, hwDecode: true };
+const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, video: 'auto' };
+// dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
+const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Software', minima: 'Senza scheda grafica' };
 const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
 let cfg = { ...DEFAULTS };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch {}
 if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
 if (!ZOOMS.includes(cfg.zoom)) cfg.zoom = 1;
+if (!VIDEO[cfg.video]) cfg.video = DEFAULTS.video;
 const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
 const home = () => app.fullLunaUrl || REGIONS[cfg.region][1];
 const userAgent = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${MAJOR}.0.0.0 Safari/537.36`;
 
 // ---------- Chromium ----------
-app.commandLine.appendSwitch('ozone-platform', 'x11');       // gamescope ospita le app tramite XWayland
+// X11 (--ozone-platform=x11) e' passato dallo script di avvio: da qui sarebbe troppo tardi.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-if (cfg.hwDecode) {
+if (cfg.video === 'forza') {
   app.commandLine.appendSwitch('ignore-gpu-blocklist');
   app.commandLine.appendSwitch('enable-features', 'AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiIgnoreDriverChecks');
-} else app.commandLine.appendSwitch('disable-accelerated-video-decode');
+} else if (cfg.video !== 'auto') app.commandLine.appendSwitch('disable-accelerated-video-decode');
+if (cfg.video === 'minima') app.disableHardwareAcceleration();
 
 const AMAZON = /(^|\.)amazon\.(it|com|co\.uk|de|fr|es|ca)$/;
 const parse = (u) => { try { return new URL(u); } catch { return null; } };
@@ -58,7 +62,7 @@ function menuItems(v) {
     { id: 'allPads', label: 'Filtro pad doppi', value: yes(!cfg.allPads) },
     { id: 'zoom', label: 'Zoom', value: Math.round(cfg.zoom * 100) + '%' },
     { id: 'region', label: 'Paese', value: REGIONS[cfg.region][0] },
-    { id: 'hwDecode', label: 'Video hardware (al riavvio)', value: yes(cfg.hwDecode) },
+    { id: 'video', label: 'Video (al riavvio)', value: VIDEO[cfg.video] },
     { id: 'quit', label: 'Esci da Full-Luna!' },
   ];
 }
@@ -94,7 +98,7 @@ function act(v, id) {
     case 'allPads': cfg.allPads = !cfg.allPads; keep = true; break;
     case 'zoom': cfg.zoom = next(ZOOMS, cfg.zoom); wc.setZoomFactor(cfg.zoom); keep = true; break;
     case 'region': cfg.region = next(Object.keys(REGIONS), cfg.region); v.reopen = true; keep = true; break;
-    case 'hwDecode': cfg.hwDecode = !cfg.hwDecode; keep = true; break;
+    case 'video': cfg.video = next(Object.keys(VIDEO), cfg.video); keep = true; break;
     case 'quit': quit(); return;
   }
   save();
@@ -224,6 +228,16 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { const v = [...views.values()][0]; if (v) { v.win.show(); v.win.focus(); } });
   app.on('window-all-closed', quit);
+  const started = cfg.video;
+  app.on('child-process-gone', (_e, d) => {
+    if (d.type !== 'GPU' || quitting || !['crashed', 'abnormal-exit', 'launch-failed'].includes(d.reason)) return;
+    const steps = Object.keys(VIDEO), i = steps.indexOf(started);
+    console.error(`Full-Luna: grafica in crash (${d.reason} ${d.exitCode}) in modalita' "${started}"`);
+    if (i === steps.length - 1) return;
+    cfg.video = steps[i + 1]; save(); quitting = true;
+    console.error(`Full-Luna: riavvio in modalita' "${cfg.video}"`);
+    app.exit(75);   // avvio.sh riavvia
+  });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
   app.whenReady().then(() => {
     const ses = session.fromPartition('persist:luna');

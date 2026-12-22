@@ -13,7 +13,7 @@ DIR="$HOME/Applications/Full-Luna"; DESK="$HOME/.local/share/applications"
 mkdir -p "$DIR" "$DESK"
 cp -r --remove-destination "app-$ARCH/." "$DIR/"
 cp full-luna.png "$DIR/full-luna.png"
-chmod +x "$DIR/full-luna"
+chmod +x "$DIR/full-luna" "$DIR/full-luna-bin"
 cat > "$DESK/full-luna.desktop" <<D
 [Desktop Entry]
 Type=Application
