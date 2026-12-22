@@ -34,7 +34,7 @@ Si fa una volta sola, in **modalità Desktop**. Non serve la password di amminis
 Dalla pagina [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest) scarica il file per il tuo dispositivo:
 
 - **Steam Deck o PC:** `Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz`
-- **Retroid e altre console ARM:** `Full-Luna-1.0.5-Retroid-ARM64.tar.gz`
+- **Retroid Pocket con Armada OS:** `Full-Luna-1.0.5-Retroid-ARM64.tar.gz`
 
 ### 2. Installa
 
@@ -46,13 +46,15 @@ Steam Deck o PC:
 cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
-Retroid:
+Retroid Pocket con Armada OS:
 
 ```bash
 cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 Alla fine deve comparire "Installato in …/Applications/Full-Luna".
+
+> La versione ARM è pensata per **Armada OS**, non per Android. Su altri sistemi Linux ARM non è stata provata.
 
 ### 3. Aggiungila a Steam
 
@@ -93,7 +95,7 @@ Per cancellare anche l'accesso ad Amazon e le impostazioni: `rm -rf ~/.config/Fu
 
 ## Installation (English)
 
-In Desktop Mode, download the package for your device from [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest), then run in Konsole (use the `Retroid-ARM64` file name on ARM handhelds):
+In Desktop Mode, download the package for your device from [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest), then run in Konsole (use the `Retroid-ARM64` file name on Retroid Pocket with Armada OS):
 
 ```bash
 cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.5-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
