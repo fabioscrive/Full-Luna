@@ -26,6 +26,18 @@ if (init) {
   }
   document.addEventListener('fullscreenchange', () => { for (const el of [cursor, bar, diag]) { try { el && el.hidePopover(); } catch {} } }, true);
 
+  const noPointer = new CSSStyleSheet();
+  noPointer.replaceSync('*{cursor:none!important}'); noPointer.disabled = !init.padOnly;
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, noPointer];
+  let note = null, noteTimer = 0;
+  function toast(text) {
+    if (note) note.remove();
+    note = floating({ left: '50%', top: '24px', transform: 'translateX(-50%)', padding: '12px 22px', borderRadius: '8px',
+      background: 'rgba(12,15,30,.94)', color: '#ffd666', font: '600 20px sans-serif' });
+    note.textContent = text; show(note);
+    clearTimeout(noteTimer); noteTimer = setTimeout(() => note.remove(), 1800);
+  }
+
   function drawCursor(on) {
     if (!on) { if (cursor) cursor.remove(); return; }
     if (!cursor) cursor = floating({ width: '22px', height: '22px', borderRadius: '50%', padding: '0', boxSizing: 'border-box',
@@ -43,7 +55,9 @@ if (init) {
   ipcRenderer.on('pl:state', (_e, s) => {
     ui = { ...ui, ...s };
     lib.state.swap = ui.swap; lib.state.allPads = ui.allPads;
-    toPage({ blocked: ui.blocked, swap: ui.swap, allPads: ui.allPads, stats: ui.stats && top });
+    toPage({ blocked: ui.blocked, swap: ui.swap, allPads: ui.allPads, hidden: ui.hidden, padOnly: ui.padOnly, stats: ui.stats && top });
+    noPointer.disabled = !ui.padOnly;
+    if (s.toast && top) toast(s.toast);
     if (!ui.stats && bar) bar.remove();
     if (top && !ui.cursor) drawCursor(false);
   });
@@ -51,7 +65,7 @@ if (init) {
   if (top) {
     if (init.stats) toPage({ stats: true });
     const prev = {};
-    let comboSince = 0, comboDone = false, repeatAt = 0, lastT = performance.now();
+    let comboSince = 0, comboDone = false, modeSince = 0, modeDone = false, repeatAt = 0, lastT = performance.now();
     // Avviso se il pad manca, e pagina di prova: che cosa vede il sistema e che cosa arriva all'app.
     const born = performance.now();
     setInterval(async () => {
@@ -85,7 +99,13 @@ if (init) {
         if (!comboDone && t - comboSince > (stick ? 500 : 1000)) { comboDone = true; send('menu'); }
       } else { comboSince = 0; comboDone = false; }
 
-      const ok = edge('a', down(0)), okUp = release('a', down(0)), back = edge('b', down(1)), y = edge('y', down(3));
+      // Visualizza + Menu tenuti: passa da controller a mouse e viceversa
+      if (down(8) && down(9)) {
+        if (!modeSince) modeSince = t;
+        if (!modeDone && t - modeSince > 500) { modeDone = true; send('mode'); }
+      } else { modeSince = 0; modeDone = false; }
+
+      const ok = edge('a', down(0)), okUp = release('a', down(0)), back = edge('b', down(1)), y = edge('y', down(3)), x = edge('x', down(2)), xUp = release('x', down(2));
       const lx = axis(0), ly = axis(1), ry = axis(3);
       if (ui.menu) {
         const dir = down(12) || ly < -0.6 ? 'up' : down(13) || ly > 0.6 ? 'down' : '';
@@ -102,12 +122,14 @@ if (init) {
       if (vx || vy) {
         pos.x = Math.max(0, Math.min(innerWidth - 1, pos.x + vx * speed * dt));
         pos.y = Math.max(0, Math.min(innerHeight - 1, pos.y + vy * speed * dt));
-        send('move', pos);
+        send('move', { ...pos, dx: vx * speed * dt, dy: vy * speed * dt });
       }
       drawCursor(true);
       if (vs) send('scroll', { ...pos, dy: -vs * 1400 * dt });
       if (ok) send('press', pos);
       if (okUp) send('release', pos);
+      if (x) send('press', { ...pos, right: true });
+      if (xUp) send('release', { ...pos, right: true });
       if (back) send('history-back');
       if (y) send('keyboard');
     }, 16);

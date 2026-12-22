@@ -12,6 +12,7 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 - Si avvia dalla libreria di Steam, a schermo intero.
 - Passa a Luna un solo pad, anche quando Steam Input ne mostra due (quello vero e quello virtuale).
+- Ha due modalità esclusive, **Solo controller** e **Solo mouse**, così Luna non le confonde.
 - Nella pagina di accesso muovi un cursore con lo stick.
 - Ha un menu proprio: scambio A/B, zoom, paese, statistiche dello stream, uscita.
 
@@ -36,8 +37,10 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 | Tasto | Azione |
 | --- | --- |
 | L3 + R3 tenuti mezzo secondo, o F10 | Menu di Full-Luna! |
+| Visualizza + Menu tenuti mezzo secondo | Passa da "Solo controller" a "Solo mouse" |
 | Stick sinistro, con il cursore attivo | Muove il cursore |
-| A / B, con il cursore attivo | Clicca / torna indietro |
+| A / X, con il cursore attivo | Clic sinistro / destro |
+| B, con il cursore attivo | Esc in Luna, pagina precedente altrove |
 | Y, con il cursore attivo | Tastiera di Steam |
 
 ## Privacy

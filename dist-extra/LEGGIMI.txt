@@ -1,4 +1,4 @@
-FULL-LUNA! 1.0.4 di Fabio Bisesti - client non ufficiale per Amazon Luna
+FULL-LUNA! 1.0.5 di Fabio Bisesti - client non ufficiale per Amazon Luna
 
 INSTALLAZIONE (in modalità Desktop)
 1. Estrai questo archivio.
@@ -11,10 +11,12 @@ INSTALLAZIONE (in modalità Desktop)
 
 COMANDI
 L3 + R3 tenuti mezzo secondo (o F10)   apre il menu di Full-Luna!
+Visualizza + Menu tenuti mezzo secondo  passa da "Solo controller" a "Solo mouse"
 Con il cursore attivo: stick sinistro muove, A clicca, B torna indietro,
 stick destro scorre, Y apre la tastiera di Steam (oppure STEAM + X)
 
 SE QUALCOSA NON VA
+Luna confonde pad e mouse   dal menu, Comandi: "Solo controller"
 Pad muto             premi un tasto; poi dal menu "Prova pad" e "Filtro pad doppi"
 A e B invertiti      "Scambia A/B e X/Y"
 Video a scatti       dal menu cambia "Video", poi chiudi e riapri l'app

@@ -11,14 +11,16 @@ const REGIONS = {
 };
 const MAJOR = process.versions.chrome.split('.')[0];
 const ZOOMS = [0.8, 1, 1.25, 1.5];
-const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, video: 'auto' };
+const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, mode: 'auto', video: 'auto' };
 // dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
+const MODES = { auto: 'Automatici', pad: 'Solo controller', mouse: 'Solo mouse' };
 const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Software', minima: 'Senza scheda grafica' };
 const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
 let cfg = { ...DEFAULTS };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch {}
 if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
 if (!ZOOMS.includes(cfg.zoom)) cfg.zoom = 1;
+if (!MODES[cfg.mode]) cfg.mode = DEFAULTS.mode;
 if (!VIDEO[cfg.video]) cfg.video = DEFAULTS.video;
 const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
 const home = () => app.fullLunaUrl || REGIONS[cfg.region][1];
@@ -41,10 +43,17 @@ const isLuna = (u) => { const x = parse(u); return !!x && isAmazon(u) && (x.host
 const ERROR = path.join(__dirname, 'error.html');
 const views = new Map(); // webContents.id della pagina -> stato della finestra
 const stateOf = (v) => ({ swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, padTest: cfg.padTest, menu: v.menuOpen, cursor: v.cursor,
-  errorPage: v.error, blocked: v.menuOpen || v.cursor });
+  errorPage: v.error, hidden: cfg.mode === 'mouse' && !!v.wasLuna, padOnly: cfg.mode === 'pad' && !v.cursor && !v.menuOpen && !v.error, blocked: v.menuOpen || v.cursor });
 function push(v) {
   if (v.win.isDestroyed()) return;
   for (const f of v.wc.mainFrame.framesInSubtree) { try { f.send('pl:state', stateOf(v)); } catch {} }
+}
+
+// Le pagine di accesso si usano sempre col cursore; dentro Luna decide la modalita' scelta.
+function applyMode(v) { v.cursor = !v.error && (cfg.mode === 'mouse' || !v.wasLuna); }
+function setMode(mode) {
+  cfg.mode = mode; save();
+  for (const v of views.values()) { applyMode(v); push(v); }
 }
 
 function menuItems(v) {
@@ -52,7 +61,7 @@ function menuItems(v) {
   return [
     { id: 'close', label: 'Riprendi' },
     { id: 'lunaMenu', label: 'Menu di Luna in partita' },
-    { id: 'cursor', label: 'Cursore con lo stick', value: yes(v.cursor) },
+    { id: 'mode', label: 'Comandi', value: MODES[cfg.mode] },
     { id: 'keyboard', label: 'Tastiera di Steam' },
     { id: 'home', label: 'Torna alla home di Luna' },
     { id: 'reload', label: 'Ricarica la pagina' },
@@ -89,7 +98,7 @@ function act(v, id) {
   let keep = false;
   switch (id) {
     case 'lunaMenu': setMenu(v, false); key(wc, 'Tab', ['shift']); break;
-    case 'cursor': v.cursor = !v.cursor; v.cursorManual = true; break;
+    case 'mode': setMode(next(Object.keys(MODES), cfg.mode)); keep = true; break;
     case 'keyboard': setMenu(v, false); setTimeout(steamKeyboard, 150); break;
     case 'home': wc.loadURL(home()).catch(() => {}); break;
     case 'reload': v.error ? wc.loadURL(home()).catch(() => {}) : wc.reload(); break;
@@ -118,7 +127,7 @@ function applyAgent() {
 
 function wire(win, child) {
   const wc = win.webContents;
-  const v = { win, wc, child, menuOpen: false, cursor: false, cursorManual: false, error: false };
+  const v = { win, wc, child, menuOpen: false, cursor: false, error: false };
   views.set(wc.id, v);
   v.menu = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'menu-preload.js'), sandbox: true, contextIsolation: true } });
   v.menu.setBackgroundColor('#00000000');
@@ -146,9 +155,8 @@ function wire(win, child) {
     v.error = url.startsWith('file:');
     // Dentro Luna comanda il pad; login e collegamento account sono pagine da mouse.
     const luna = isLuna(url);
-    if (luna !== v.wasLuna) v.cursorManual = false;
     v.wasLuna = luna;
-    if (!v.cursorManual) v.cursor = !luna && !v.error;
+    applyMode(v);
     push(v);
   });
   wc.on('dom-ready', () => { wc.setZoomFactor(cfg.zoom); push(v); });
@@ -198,15 +206,20 @@ ipcMain.on('pl:pad', (e, m) => {
     case 'menu': setMenu(v, !v.menuOpen); break;
     case 'up': case 'down': case 'ok': nav(m.type); break;
     case 'back': if (v.menuOpen) act(v, 'close'); break;
+    case 'mode': {
+      if (v.menuOpen) break;
+      setMode(cfg.mode === 'mouse' ? 'pad' : 'mouse');
+      v.wc.send('pl:state', { ...stateOf(v), toast: MODES[cfg.mode] }); break;
+    }
     case 'retry': if (v.error) v.wc.loadURL(home()).catch(() => {}); break;
   }
   if (!v.cursor || v.menuOpen) return;
   switch (m.type) {
-    case 'move': v.wc.sendInputEvent({ type: 'mouseMove', x, y }); break;
-    case 'press': v.wc.focus(); v.wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 }); break;
-    case 'release': v.wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 }); break;
+    case 'move': v.wc.sendInputEvent({ type: 'mouseMove', x, y, movementX: Math.round(+m.dx || 0), movementY: Math.round(+m.dy || 0) }); break;
+    case 'press': v.wc.focus(); v.wc.sendInputEvent({ type: 'mouseDown', x, y, button: m.right ? 'right' : 'left', clickCount: 1 }); break;
+    case 'release': v.wc.sendInputEvent({ type: 'mouseUp', x, y, button: m.right ? 'right' : 'left', clickCount: 1 }); break;
     case 'scroll': v.wc.sendInputEvent({ type: 'mouseWheel', x, y, deltaX: 0, deltaY: +m.dy || 0, canScroll: true }); break;
-    case 'history-back': if (v.wc.navigationHistory.canGoBack()) v.wc.navigationHistory.goBack(); break;
+    case 'history-back': if (v.wasLuna) key(v.wc, 'Escape'); else if (v.wc.navigationHistory.canGoBack()) v.wc.navigationHistory.goBack(); break;
     case 'keyboard': steamKeyboard(); break;
   }
 });

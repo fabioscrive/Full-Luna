@@ -7,7 +7,7 @@
  */
 function padShim(opts) {
   const native = navigator.getGamepads.bind(navigator);
-  const state = { blocked: !!opts.blocked, swap: !!opts.swap, allPads: !!opts.allPads };
+  const state = { blocked: !!opts.blocked, swap: !!opts.swap, allPads: !!opts.allPads, hidden: !!opts.hidden, padOnly: !!opts.padOnly };
   const ghost = new Map();     // grilletti che non hanno ancora dato un valore vero
   const slots = [];            // chiave pad fisico -> indice stabile visto da Luna
   let virtualUsed = false, physicalUsed = false;
@@ -102,7 +102,7 @@ function padShim(opts) {
   };
   function snapshot() {
     const out = [null, null, null, null];
-    for (const r of read()) out[r.index] = wrap(r);
+    if (!state.hidden) for (const r of read()) out[r.index] = wrap(r);   // solo mouse: per Luna il pad non esiste
     return out;
   }
   function sync() {
@@ -128,6 +128,20 @@ function padShim(opts) {
     }, true);
   }
   setInterval(sync, 250);
+
+  // Solo controller: mouse e tastiera (anche quelli simulati da Steam) non arrivano alla pagina,
+  // cosi' Luna non passa ai comandi da mouse. Restano il tocco sullo schermo e Maiusc+Tab.
+  let touched = -1e9;
+  const swallow = (e) => {
+    if (e.pointerType === 'touch') touched = performance.now();
+    if (!state.padOnly || !e.isTrusted) return;
+    if (e.pointerType === 'touch' || performance.now() - touched < 1000) return;
+    if (e.type.startsWith('key') && (e.key === 'Shift' || (e.key === 'Tab' && e.shiftKey))) return;
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+  };
+  for (const t of ['mousemove', 'mousedown', 'mouseup', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'click', 'dblclick', 'auxclick', 'contextmenu', 'wheel',
+    'pointermove', 'pointerrawupdate', 'pointerdown', 'pointerup', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'keydown', 'keyup', 'keypress'])
+    window.addEventListener(t, swallow, { capture: true, passive: false });
 
   // ---- statistiche dello stream ----
   const peers = new Set();
@@ -157,7 +171,7 @@ function padShim(opts) {
   document.addEventListener(opts.channel, (e) => {
     let m; try { m = JSON.parse(e.detail); } catch { return; }
     if (m.out) return;
-    for (const k of ['blocked', 'swap', 'allPads']) if (k in m) state[k] = !!m[k];
+    for (const k of ['blocked', 'swap', 'allPads', 'hidden', 'padOnly']) if (k in m) state[k] = !!m[k];
     if ('stats' in m) {
       clearInterval(statsTimer); last = null;
       if (m.stats) statsTimer = setInterval(async () => {
