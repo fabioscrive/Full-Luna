@@ -22,8 +22,8 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 | Dispositivo | Pacchetto | Stato |
 | --- | --- | --- |
-| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.0.5 |
-| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Playable**: provata con la 1.0.0, la 1.0.5 è da confermare |
+| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.0.5, la 1.0.6 corregge la chiusura |
+| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Playable, con un problema noto**: può bloccare il sistema e costringere a uno spegnimento forzato. La 1.0.6 prova a evitarlo, ma è da confermare |
 
 ## Installazione
 
