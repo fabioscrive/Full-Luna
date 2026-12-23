@@ -22,8 +22,8 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 | Dispositivo | Pacchetto | Stato |
 | --- | --- | --- |
-| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.0.5, la 1.0.6 corregge la chiusura |
-| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Playable, con un problema noto**: può bloccare il sistema e costringere a uno spegnimento forzato. La 1.0.6 prova a evitarlo, ma è da confermare |
+| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.0.6 |
+| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Funziona**: provata con la 1.0.6. Leggi i [consigli](#consigli) |
 
 ## Installazione
 
@@ -71,6 +71,19 @@ Le copertine per la libreria sono nella cartella `grafica-steam`.
 3. Avvia l'app e accedi ad Amazon: lo stick sinistro muove il cursore, A clicca, Y apre la tastiera.
 4. Se Luna confonde pad e mouse, tieni premuti L3 + R3 e imposta **Comandi: Solo controller**.
 
+### Consigli
+
+**Su tutti i dispositivi**
+
+- Per il primo accesso a Luna collega **mouse e tastiera**: inserire i dati di Amazon è molto più comodo.
+
+**Retroid Pocket con Armada OS**
+
+- **Attiva la modalità Software la prima volta.** L'app parte "Senza scheda grafica", per prudenza. Tieni premuti L3 + R3, vai su **Video (al riavvio)** e premi A finché compare **Software** (tre volte), poi esci e riapri l'app. La scelta resta salvata, ma va ripetuta dopo ogni aggiornamento.
+- **L'avvio dalla modalità Gioco può richiedere un po' di tempo.** Aspetta, senza riavviarla.
+- **In modalità Desktop l'app non ridimensiona la risoluzione.** Per giocare usa la modalità Gioco.
+- Le versioni prima della 1.0.6 potevano bloccare il sistema: usa sempre l'ultima.
+
 ### Aggiornare
 
 Scarica la nuova versione e ripeti il passo 2. La voce in Steam e l'accesso ad Amazon restano.
@@ -101,7 +114,7 @@ In Desktop Mode, download the package for your device from [Releases](https://gi
 cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.6-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
-In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu.
+In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu. Tip: connect a mouse and keyboard for the first Luna sign-in. On Armada OS, the first launch from Gaming Mode may take a while, the app does not rescale in Desktop Mode, and you should set **Video** to **Software** in the app menu, then restart the app.
 
 ## Comandi
 
