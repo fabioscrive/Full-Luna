@@ -82,6 +82,7 @@ Le copertine per la libreria sono nella cartella `grafica-steam`.
 - **Attiva la modalità Software la prima volta.** L'app parte "Senza scheda grafica", per prudenza. Tieni premuti L3 + R3, vai su **Video (al riavvio)** e premi A finché compare **Software** (tre volte), poi esci e riapri l'app. La scelta resta salvata, ma va ripetuta dopo ogni aggiornamento.
 - **L'avvio dalla modalità Gioco può richiedere un po' di tempo.** Aspetta, senza riavviarla.
 - **In modalità Desktop l'app non ridimensiona la risoluzione.** Per giocare usa la modalità Gioco.
+- **Problema noto:** in partita la pressione degli analogici (L3 e R3) potrebbe non avere effetto. Sulla Steam Deck non succede.
 - Le versioni prima della 1.0.6 potevano bloccare il sistema: usa sempre l'ultima.
 
 ### Aggiornare
@@ -114,7 +115,7 @@ In Desktop Mode, download the package for your device from [Releases](https://gi
 cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.0.6-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
-In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu. Tip: connect a mouse and keyboard for the first Luna sign-in. On Armada OS, the first launch from Gaming Mode may take a while, the app does not rescale in Desktop Mode, and you should set **Video** to **Software** in the app menu, then restart the app.
+In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu. Tip: connect a mouse and keyboard for the first Luna sign-in. On Armada OS, the first launch from Gaming Mode may take a while, the app does not rescale in Desktop Mode, and you should set **Video** to **Software** in the app menu, then restart the app. Known issue on Armada OS: pressing the analog sticks (L3/R3) may have no effect in game; Steam Deck is not affected.
 
 ## Comandi
 
