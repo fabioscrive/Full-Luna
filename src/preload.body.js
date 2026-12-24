@@ -4,7 +4,7 @@ const init = ipcRenderer.sendSync('pl:init');
 if (init) {
   const channel = 'pl' + Array.from(crypto.getRandomValues(new Uint32Array(3)), (n) => n.toString(36)).join('');
   const top = window === window.top;
-  const lib = padShim({ role: 'lib', swap: init.swap, allPads: init.allPads });
+  const lib = padShim({ role: 'lib', arm: init.arm, swap: init.swap, allPads: init.allPads });
   contextBridge.executeInMainWorld({ func: padShim, args: [{ role: 'patch', channel, ...init }] });
 
   let ui = { ...init };

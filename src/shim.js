@@ -7,7 +7,7 @@
  */
 function padShim(opts) {
   const native = navigator.getGamepads.bind(navigator);
-  const state = { blocked: !!opts.blocked, swap: !!opts.swap, allPads: !!opts.allPads, hidden: !!opts.hidden, padOnly: !!opts.padOnly };
+  const state = { blocked: !!opts.blocked, swap: !!opts.swap, allPads: !!opts.allPads, arm: !!opts.arm, hidden: !!opts.hidden, padOnly: !!opts.padOnly };
   const ghost = new Map();     // grilletti che non hanno ancora dato un valore vero
   const slots = [];            // chiave pad fisico -> indice stabile visto da Luna
   let virtualUsed = false, physicalUsed = false;
@@ -65,7 +65,17 @@ function padShim(opts) {
       const free = slots.indexOf(null);
       if (free >= 0) slots[free] = k; else slots.push(k);
     });
-    return chosen.map((p, i) => ({ index: slots.indexOf(keys[i]), raw: p, ...normalize(p) }));
+    const out = chosen.map((p, i) => ({ index: slots.indexOf(keys[i]), raw: p, ...normalize(p) }));
+    // Armada OS: il pad virtuale di Steam puo' perdere la pressione degli stick (L3, R3).
+    // Con un solo giocatore la si prende anche dal pad vero, se il suo ordine dei tasti e' noto.
+    if (state.arm && out.length === 1 && isVirtual(chosen[0])) {
+      for (const p of Array.from(native() || [])) {
+        if (!p || isVirtual(p) || !(p.mapping === 'standard' || p.buttons.length === 11)) continue;
+        const r = normalize(p);
+        for (const k of [10, 11]) out[0].b[k] = Math.max(out[0].b[k], r.b[k]);
+      }
+    }
+    return out;
   }
 
   if (opts.role === 'lib') return { read, state,

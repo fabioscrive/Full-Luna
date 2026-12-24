@@ -5,6 +5,7 @@
 # Lo script resta attivo, così Steam non crede che il gioco sia finito.
 BIN="$(dirname "$(readlink -f "$0")")/full-luna-bin"
 stop=0; pid=
+export FULL_LUNA_T0="$(date +%s%3N)"
 chiudi() {
   stop=1; [ -n "$pid" ] || return
   kill -TERM "$pid" 2>/dev/null
@@ -23,4 +24,5 @@ for n in 1 2 3 4; do
     *) break ;;
   esac
 done
+rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/Full-Luna/in-corso"   # la console non si è bloccata
 exit "$code"

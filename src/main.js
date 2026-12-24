@@ -11,12 +11,13 @@ const REGIONS = {
 };
 const MAJOR = process.versions.chrome.split('.')[0];
 const ZOOMS = [0.8, 1, 1.25, 1.5];
+const ARM = process.arch === 'arm64';
 const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: false, padTest: false, mode: 'auto', 
-  // Su ARM (Retroid) il driver grafico puo' bloccare tutto il sistema: si parte senza scheda grafica.
-  video: process.arch === 'arm64' ? 'minima' : 'auto' };
+  // Su ARM la grafica usa l'hardware e il video lo decodifica il processore: e' la combinazione provata su Armada OS.
+  video: ARM ? 'software' : 'auto' };
 // dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
 const MODES = { auto: 'Automatici', pad: 'Solo controller', mouse: 'Solo mouse' };
-const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Software', minima: 'Senza scheda grafica' };
+const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Scheda grafica', minima: 'Senza scheda grafica' };
 const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
 let cfg = { ...DEFAULTS };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch {}
@@ -24,9 +25,30 @@ if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
 if (!ZOOMS.includes(cfg.zoom)) cfg.zoom = 1;
 if (!MODES[cfg.mode]) cfg.mode = DEFAULTS.mode;
 if (!VIDEO[cfg.video]) cfg.video = DEFAULTS.video;
-// Una nuova versione riparte dalla modalita' video normale.
+// Una nuova versione tiene la modalita' video scelta, ma riprova la scheda grafica se era spenta.
 const VERSION = app.getVersion();
-if (cfg.version !== VERSION) { cfg.version = VERSION; cfg.video = DEFAULTS.video; }
+if (cfg.version !== VERSION) { if (cfg.video === 'minima' || !cfg.version) cfg.video = DEFAULTS.video; cfg.version = VERSION; }
+// Su ARM un driver grafico bloccato ferma tutta la console, e nessun recupero automatico puo' scattare.
+// Il file "in-corso" resta solo se l'app non si e' chiusa: se nel frattempo la console e' stata riaccesa,
+// si riparte senza scheda grafica.
+const RUNNING = path.join(app.getPath('userData'), 'in-corso');
+const bootId = () => { try { return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch { return ''; } };
+try {
+  const old = fs.readFileSync(RUNNING, 'utf8').trim(); fs.unlinkSync(RUNNING);
+  if ((ARM || app.fullLunaArm) && old && bootId() && old !== bootId() && cfg.video !== 'minima') {
+    cfg.video = 'minima'; console.error('Full-Luna: la console si era bloccata, si parte senza scheda grafica');
+  }
+} catch {}
+function markRunning() {
+  try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); const f = fs.openSync(RUNNING, 'w'); fs.writeSync(f, bootId()); fs.fsyncSync(f); fs.closeSync(f); } catch {}
+}
+app.on('quit', () => { try { fs.unlinkSync(RUNNING); } catch {} });
+// Tempi di avvio, dal lancio dello script: finiscono in avvio.txt e aiutano a capire dove si aspetta.
+const T0 = +process.env.FULL_LUNA_T0 || Date.now(), times = [];
+function mark(what) {
+  times.push(`${((Date.now() - T0) / 1000).toFixed(1)} s  ${what}`);
+  try { fs.writeFileSync(path.join(app.getPath('userData'), 'avvio.txt'), `Full-Luna ${VERSION}, video: ${VIDEO[cfg.video]}\n${times.join('\n')}\n`); } catch {}
+}
 function saferVideo() {
   const steps = Object.keys(VIDEO), i = steps.indexOf(cfg.video);
   if (i === steps.length - 1) return false;
@@ -55,7 +77,7 @@ const isLuna = (u) => { const x = parse(u); return !!x && isAmazon(u) && (x.host
 
 const ERROR = path.join(__dirname, 'error.html');
 const views = new Map(); // webContents.id della pagina -> stato della finestra
-const stateOf = (v) => ({ swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, padTest: cfg.padTest, menu: v.menuOpen, cursor: v.cursor,
+const stateOf = (v) => ({ arm: ARM || !!app.fullLunaArm, swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, padTest: cfg.padTest, menu: v.menuOpen, cursor: v.cursor,
   errorPage: v.error, hidden: cfg.mode === 'mouse' && !!v.wasLuna, padOnly: cfg.mode === 'pad' && !v.cursor && !v.menuOpen && !v.error, blocked: v.menuOpen || v.cursor });
 function push(v) {
   if (v.win.isDestroyed()) return;
@@ -92,7 +114,7 @@ function menuItems(v) {
 const next = (arr, x) => arr[(arr.indexOf(x) + 1) % arr.length];
 
 function setMenu(v, open) {
-  if (v.splash) return;
+  if (v.splash || !v.menu) return;
   if (v.menuOpen === open || v.win.isDestroyed()) return;
   v.menuOpen = open;
   if (open) { layout(v); v.menu.webContents.send('pl:menu', { items: menuItems(v), reset: true }); }
@@ -100,7 +122,7 @@ function setMenu(v, open) {
   v.wc.focus();
   push(v);
 }
-function layout(v) { const [width, height] = v.win.getContentSize(); v.menu.setBounds({ x: 0, y: 0, width, height }); if (v.splash) v.splash.setBounds({ x: 0, y: 0, width, height }); }
+function layout(v) { const [width, height] = v.win.getContentSize(); if (v.menu) v.menu.setBounds({ x: 0, y: 0, width, height }); if (v.splash) v.splash.setBounds({ x: 0, y: 0, width, height }); }
 function steamKeyboard() { shell.openExternal('steam://open/keyboard').catch(() => {}); }
 function key(wc, keyCode, modifiers = []) {
   wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
@@ -142,23 +164,30 @@ function wire(win, child) {
   const wc = win.webContents;
   const v = { win, wc, child, menuOpen: false, cursor: false, error: false };
   views.set(wc.id, v);
-  v.menu = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'menu-preload.js'), sandbox: true, contextIsolation: true } });
-  v.menu.setBackgroundColor('#00000000');
-  v.menu.webContents.loadFile(path.join(__dirname, 'menu.html'));
-  v.menu.setVisible(false);
-  win.contentView.addChildView(v.menu);
+  const makeMenu = () => {                          // dopo l'avvio, per non rallentarlo
+    v.menu = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'menu-preload.js'), sandbox: true, contextIsolation: true } });
+    v.menu.setBackgroundColor('#00000000');
+    v.menu.webContents.loadFile(path.join(__dirname, 'menu.html'));
+    v.menu.setVisible(false);
+    win.contentView.addChildView(v.menu);
+    layout(v);
+  };
   if (!child) {                                   // schermata di avvio, finche' Luna non e' pronta
     v.splash = new WebContentsView({ webPreferences: { sandbox: true } });
     v.splash.setBackgroundColor('#0b0f1e');
     v.splash.webContents.loadFile(path.join(__dirname, 'avvio.html'));
     win.contentView.addChildView(v.splash);
     const born = Date.now();
-    const hide = () => setTimeout(() => {
+    const hide = (what, wait) => setTimeout(() => {
       if (!v.splash || win.isDestroyed()) return;
+      mark(what); makeMenu();
       win.contentView.removeChildView(v.splash); v.splash.webContents.close(); v.splash = null; wc.focus();
-    }, Math.max(0, 1800 - (Date.now() - born)));
-    wc.once('did-stop-loading', hide); setTimeout(hide, 12000);
-  }
+    }, Math.max(wait, 900 - (Date.now() - born)));
+    // Basta che la pagina abbia qualcosa da mostrare: non serve aspettare che finisca di caricare tutto.
+    wc.once('dom-ready', () => { mark('pagina ricevuta'); hide('schermata di avvio tolta', 500); });
+    wc.once('did-stop-loading', () => mark('caricamento completo'));
+    hide('schermata di avvio tolta (attesa massima)', 12000);
+  } else makeMenu();
   layout(v);
   win.on('resize', () => layout(v));
   const id = wc.id;
@@ -201,7 +230,7 @@ function wire(win, child) {
 const windowOptions = () => ({
   width: 1280, height: 800, fullscreen: true, backgroundColor: '#0b0f1e', title: 'Full-Luna!', autoHideMenuBar: true,
   webPreferences: { preload: path.join(__dirname, 'preload.js'), partition: 'persist:luna', sandbox: true, contextIsolation: true,
-    nodeIntegration: false, nodeIntegrationInSubFrames: true, backgroundThrottling: false, spellcheck: false },
+    nodeIntegration: false, nodeIntegrationInSubFrames: true, backgroundThrottling: false, v8CacheOptions: 'bypassHeatCheck', spellcheck: false },
 });
 
 // ---------- messaggi dal pad ----------
@@ -246,7 +275,7 @@ ipcMain.handle('pl:devices', () => {
     }).join(', ');
   } catch { return '?'; }
 });
-ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu.webContents.id === e.sender.id) return act(v, id); });
+ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu && v.menu.webContents.id === e.sender.id) return act(v, id); });
 
 // Durante una partita la pagina puo' chiedere "vuoi davvero uscire?": Electron non mostra la domanda
 // e annulla la chiusura, lasciando l'app aperta. Qui si salva la sessione e si esce comunque.
@@ -281,7 +310,9 @@ else {
   });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
   app.whenReady().then(() => {
+    mark('app pronta'); save(); markRunning();
     const ses = session.fromPartition('persist:luna');
+    if (!app.fullLunaUrl) ses.preconnect({ url: home(), numSockets: 4 });
     const OK = new Set(['fullscreen', 'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']);
     ses.setPermissionRequestHandler((wc, perm, cb, d) => cb(OK.has(perm) && isAmazon(d.requestingUrl || wc.getURL())));
     ses.setPermissionCheckHandler((_wc, perm, origin) => OK.has(perm) && isAmazon(origin));
