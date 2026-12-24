@@ -257,6 +257,10 @@ if (init) {
   });
 
   if (top) {
+    // alcuni fotogrammi disegnati davvero: la grafica risponde
+    let frames = 0;
+    const paint = () => { if (++frames < 5) requestAnimationFrame(paint); else ipcRenderer.send('pl:painted'); };
+    requestAnimationFrame(paint);
     if (init.stats) toPage({ stats: true });
     const prev = {};
     let comboSince = 0, comboDone = false, modeSince = 0, modeDone = false, repeatAt = 0, lastT = performance.now();

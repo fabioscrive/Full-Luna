@@ -21,7 +21,7 @@ async function run(v) {
   const pad = (b = [], a = [0, 0, 0, 0]) => js(`document.documentElement.dataset.pad=${JSON.stringify(JSON.stringify({ b, a }))};0`);
   const tap = async (...b) => { await pad(b); await wait(90); await pad(); await wait(90); };
   const shot = async (n) => { if (process.env.SHOTS) { const i = await v.win.capturePage(); fs.writeFileSync(path.join(process.env.SHOTS, n + '.png'), i.toPNG()); const m = await v.menu.webContents.capturePage(); if (v.menuOpen) fs.writeFileSync(path.join(process.env.SHOTS, n + '-menu.png'), m.toPNG()); } };
-  await wait(1000); assert(v.splash); if (process.env.SHOTS) fs.writeFileSync(process.env.SHOTS + '/avvio.png', (await v.splash.webContents.capturePage()).toPNG()); await wait(2500); assert(!v.splash); ok('schermata di avvio mostrata e tolta');
+  await wait(500); assert(v.splash); if (process.env.SHOTS) fs.writeFileSync(process.env.SHOTS + '/avvio.png', (await v.splash.webContents.capturePage()).toPNG()); await wait(2500); assert(!v.splash); ok('schermata di avvio mostrata e tolta');
   console.log('UA', await js('navigator.userAgent'));
   assert(!/Electron|fullLuna/i.test(await js('navigator.userAgent')));
   console.log('codec', await js(`[...new Set(RTCRtpReceiver.getCapabilities('video').codecs.map(c=>c.mimeType))].join()`));

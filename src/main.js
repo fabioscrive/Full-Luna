@@ -18,7 +18,9 @@ const DEFAULTS = { region: 'it', zoom: 1, swap: false, allPads: false, stats: fa
 // dal piu' spinto al piu' prudente: se la grafica va in crash si scende di un gradino
 const MODES = { auto: 'Automatici', pad: 'Solo controller', mouse: 'Solo mouse' };
 const VIDEO = { forza: 'Hardware forzato', auto: 'Automatico', software: 'Scheda grafica', minima: 'Senza scheda grafica' };
+if (ARM) delete VIDEO.forza;   // su Armada OS impedisce l'avvio, e non porta vantaggi
 const file = () => path.join(app.getPath('userData'), 'impostazioni.json');
+const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
 let cfg = { ...DEFAULTS };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(file(), 'utf8')) }; } catch {}
 if (!REGIONS[cfg.region]) cfg.region = DEFAULTS.region;
@@ -28,21 +30,32 @@ if (!VIDEO[cfg.video]) cfg.video = DEFAULTS.video;
 // Una nuova versione tiene la modalita' video scelta, ma riprova la scheda grafica se era spenta.
 const VERSION = app.getVersion();
 if (cfg.version !== VERSION) { if (cfg.video === 'minima' || !cfg.version) cfg.video = DEFAULTS.video; cfg.version = VERSION; }
+const FIRST = app.requestSingleInstanceLock();   // una seconda copia non deve toccare questi dati
 // Su ARM un driver grafico bloccato ferma tutta la console, e nessun recupero automatico puo' scattare.
 // Il file "in-corso" resta solo se l'app non si e' chiusa: se nel frattempo la console e' stata riaccesa,
 // si riparte senza scheda grafica.
 const RUNNING = path.join(app.getPath('userData'), 'in-corso');
 const bootId = () => { try { return fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim(); } catch { return ''; } };
-try {
+if (FIRST) try {
   const old = fs.readFileSync(RUNNING, 'utf8').trim(); fs.unlinkSync(RUNNING);
   if ((ARM || app.fullLunaArm) && old && bootId() && old !== bootId() && cfg.video !== 'minima') {
     cfg.video = 'minima'; console.error('Full-Luna: la console si era bloccata, si parte senza scheda grafica');
   }
 } catch {}
+// Se la volta scorsa non si e' mai visto nulla sullo schermo, si scende di un gradino.
+if (FIRST && cfg.unseen) { console.error(`Full-Luna: l'ultimo avvio in modalita' "${cfg.video}" non ha mostrato nulla`); saferVideo(); }
+cfg.unseen = false;
+const startedAt = Date.now();
+function seen() { if (cfg.unseen) { cfg.unseen = false; save(); mark('prima immagine sullo schermo'); } }
 function markRunning() {
   try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); const f = fs.openSync(RUNNING, 'w'); fs.writeSync(f, bootId()); fs.fsyncSync(f); fs.closeSync(f); } catch {}
 }
-app.on('quit', () => { try { fs.unlinkSync(RUNNING); } catch {} });
+app.on('before-quit', () => { quitting = true; });
+app.on('quit', () => {          // si passa di qui comunque: menu, Alt+F4 o chiusura da Steam
+  if (!FIRST) return;
+  try { fs.unlinkSync(RUNNING); } catch {}
+  if (cfg.unseen && Date.now() - startedAt < 8000) { cfg.unseen = false; save(); }   // chiusa subito: non vuol dire nulla
+});
 // Tempi di avvio, dal lancio dello script: finiscono in avvio.txt e aiutano a capire dove si aspetta.
 const T0 = +process.env.FULL_LUNA_T0 || Date.now(), times = [];
 function mark(what) {
@@ -56,7 +69,6 @@ function saferVideo() {
   console.error(`Full-Luna: riavvio in modalita' "${cfg.video}"`);
   return true;
 }
-const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(file(), JSON.stringify(cfg, null, 2)); } catch (e) { console.error(e); } };
 if (process.env.FULL_LUNA_CRASH) saferVideo();   // l'app e' caduta di colpo: lo segnala avvio.sh
 const home = () => app.fullLunaUrl || REGIONS[cfg.region][1];
 const userAgent = () => `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${MAJOR}.0.0.0 Safari/537.36`;
@@ -239,6 +251,7 @@ ipcMain.on('pl:init', (e) => {
   const s = v ? stateOf(v) : { swap: cfg.swap, allPads: cfg.allPads, stats: false, menu: false, cursor: false, blocked: false };
   e.returnValue = s;
 });
+ipcMain.on('pl:painted', seen);
 ipcMain.on('pl:pad', (e, m) => {
   const v = views.get(e.sender.id);
   if (!v || e.senderFrame !== e.sender.mainFrame || !m) return;
@@ -282,7 +295,8 @@ ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu && 
 let quitting = false;
 function quit() {
   if (quitting) return;
-  quitting = true; save();
+  quitting = true;
+  save();
   const bye = () => app.exit(0);
   setTimeout(bye, 1500);
   const ses = session.fromPartition('persist:luna');
@@ -291,7 +305,7 @@ function quit() {
 }
 
 // ---------- avvio ----------
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!FIRST) app.quit();
 else {
   app.on('second-instance', () => { const v = [...views.values()][0]; if (v) { v.win.show(); v.win.focus(); } });
   app.on('window-all-closed', quit);
@@ -305,12 +319,13 @@ else {
       if (quitting) return;
       console.error(`Full-Luna: grafica in crash (${d.reason} ${d.exitCode}) in modalita' "${cfg.video}"`);
       if (!saferVideo()) return;
+      cfg.unseen = false; save();
       quitting = true; app.exit(75);   // avvio.sh riavvia
     }, 700);
   });
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, quit);   // "Esci dal gioco" di Steam
   app.whenReady().then(() => {
-    mark('app pronta'); save(); markRunning();
+    mark('app pronta'); cfg.unseen = true; save(); markRunning();
     const ses = session.fromPartition('persist:luna');
     if (!app.fullLunaUrl) ses.preconnect({ url: home(), numSockets: 4 });
     const OK = new Set(['fullscreen', 'pointerLock', 'keyboardLock', 'clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']);

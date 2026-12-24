@@ -1,4 +1,4 @@
-FULL-LUNA! 1.0.7 di Fabio Bisesti - client non ufficiale per Amazon Luna
+FULL-LUNA! 1.0.8 di Fabio Bisesti - client non ufficiale per Amazon Luna
 
 INSTALLAZIONE (in modalità Desktop)
 1. Estrai questo archivio.
