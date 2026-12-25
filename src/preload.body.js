@@ -120,7 +120,7 @@ if (init) {
         if (back) send('back');
         return;
       }
-      if (ui.errorPage) { if (ok) send('retry'); return; }
+      if (ui.errorPage) { if (ok) send('retry'); if (y) send('browser'); return; }
       if (!ui.cursor) return;
       const curve = (v) => Math.abs(v) < 0.15 ? 0 : Math.sign(v) * ((Math.abs(v) - 0.15) / 0.85) ** 2;
       const speed = innerWidth * 0.9, vx = curve(lx), vy = curve(ly), vs = curve(ry);

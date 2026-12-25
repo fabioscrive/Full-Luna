@@ -1,0 +1,1 @@
+contextBridge.exposeInMainWorld('mini', { bar: (m) => ipcRenderer.send('bar', m), key: (k) => ipcRenderer.send('key', k), onUi: (f) => ipcRenderer.on('ui', (_e, m) => f(m)), onKb: (f) => ipcRenderer.on('kb', (_e, m) => f(m)) });

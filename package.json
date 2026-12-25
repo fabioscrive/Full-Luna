@@ -1,7 +1,7 @@
 {
   "name": "full-luna",
   "productName": "Full-Luna",
-  "version": "1.0.8",
+  "version": "1.1.0",
   "description": "Client non ufficiale per Amazon Luna su SteamOS",
   "author": "Fabio Bisesti",
   "license": "MIT",
@@ -17,7 +17,7 @@
     "publish": null,
     "appId": "io.github.fabioscrive.fullluna",
     "electronLanguages": ["it", "en-US"],
-    "files": ["src/**", "!src/preload.body.js", "package.json"],
+    "files": ["src/**", "!src/preload.body.js", "!src/browser/*.part.js", "package.json"],
     "linux": { "target": "dir", "category": "Game", "icon": "build/icon.png", "syncDesktopName": true }
   }
 }

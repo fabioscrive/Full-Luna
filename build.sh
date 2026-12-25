@@ -3,6 +3,7 @@
 #       bash build.sh preload  rigenera soltanto src/preload.js
 set -e; cd "$(dirname "$0")"
 { echo "// GENERATO da build.sh: modifica shim.js e preload.body.js"; sed '/^module.exports/d' src/shim.js; cat src/preload.body.js; } > src/preload.js
+for p in page ui; do { echo "// GENERATO da build.sh: modifica shim.js, common.part.js e $p.part.js"; sed '/^module.exports/d' src/shim.js; cat src/browser/common.part.js "src/browser/$p.part.js"; } > "src/browser/$p.js"; done
 [ "$1" = preload ] && exit 0
 V=$(node -p "require('./package.json').version")
 npx electron-builder --linux dir --x64 --arm64 --publish never

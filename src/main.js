@@ -88,9 +88,10 @@ const isAmazon = (u) => { const x = parse(u); return !!x && ((x.protocol === 'ht
 const isLuna = (u) => { const x = parse(u); return !!x && isAmazon(u) && (x.hostname.startsWith('luna.') || !!app.fullLunaUrl) && !x.pathname.startsWith('/ap/'); };
 
 const ERROR = path.join(__dirname, 'error.html');
+const browser = require('./browser');
 const views = new Map(); // webContents.id della pagina -> stato della finestra
 const stateOf = (v) => ({ arm: ARM || !!app.fullLunaArm, swap: cfg.swap, allPads: cfg.allPads, stats: cfg.stats, padTest: cfg.padTest, menu: v.menuOpen, cursor: v.cursor,
-  errorPage: v.error, hidden: cfg.mode === 'mouse' && !!v.wasLuna, padOnly: cfg.mode === 'pad' && !v.cursor && !v.menuOpen && !v.error, blocked: v.menuOpen || v.cursor });
+  errorPage: v.error, hidden: cfg.mode === 'mouse' && !!v.wasLuna, padOnly: cfg.mode === 'pad' && !v.cursor && !v.menuOpen && !v.error, blocked: v.menuOpen || v.cursor || !!v.browser });
 function push(v) {
   if (v.win.isDestroyed()) return;
   for (const f of v.wc.mainFrame.framesInSubtree) { try { f.send('pl:state', stateOf(v)); } catch {} }
@@ -108,6 +109,7 @@ function menuItems(v) {
   return [
     { id: 'close', label: 'Riprendi' },
     { id: 'lunaMenu', label: 'Menu di Luna in partita' },
+    { id: 'browser', label: 'Browser e preferiti' },
     { id: 'mode', label: 'Comandi', value: MODES[cfg.mode] },
     { id: 'keyboard', label: 'Tastiera di Steam' },
     { id: 'home', label: 'Torna alla home di Luna' },
@@ -126,7 +128,7 @@ function menuItems(v) {
 const next = (arr, x) => arr[(arr.indexOf(x) + 1) % arr.length];
 
 function setMenu(v, open) {
-  if (v.splash || !v.menu) return;
+  if (v.splash || !v.menu || (open && v.browser)) return;
   if (v.menuOpen === open || v.win.isDestroyed()) return;
   v.menuOpen = open;
   if (open) { layout(v); v.menu.webContents.send('pl:menu', { items: menuItems(v), reset: true }); }
@@ -140,6 +142,13 @@ function key(wc, keyCode, modifiers = []) {
   wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers }); wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers });
 }
 
+// Il browser sta sopra la pagina di Luna, nella stessa finestra: niente seconda app da avviare.
+function openBrowser(v) {
+  if (v.browser || v.splash) return;
+  setMenu(v, false); v.browser = true; push(v);
+  browser.open(v.win, () => { v.browser = false; if (v.win.isDestroyed()) return; v.wc.focus(); push(v); if (v.error) v.wc.loadURL(home()).catch(() => {}); });
+}
+
 function act(v, id) {
   const { wc } = v;
   let keep = false;
@@ -147,6 +156,7 @@ function act(v, id) {
     case 'lunaMenu': setMenu(v, false); key(wc, 'Tab', ['shift']); break;
     case 'mode': setMode(next(Object.keys(MODES), cfg.mode)); keep = true; break;
     case 'keyboard': setMenu(v, false); setTimeout(steamKeyboard, 150); break;
+    case 'browser': openBrowser(v); return;
     case 'home': wc.loadURL(home()).catch(() => {}); break;
     case 'reload': v.error ? wc.loadURL(home()).catch(() => {}) : wc.reload(); break;
     case 'closeWindow': v.win.close(); return;
@@ -254,7 +264,7 @@ ipcMain.on('pl:init', (e) => {
 ipcMain.on('pl:painted', seen);
 ipcMain.on('pl:pad', (e, m) => {
   const v = views.get(e.sender.id);
-  if (!v || e.senderFrame !== e.sender.mainFrame || !m) return;
+  if (!v || v.browser || e.senderFrame !== e.sender.mainFrame || !m) return;
   const z = v.wc.getZoomFactor(), x = Math.round((+m.x || 0) * z), y = Math.round((+m.y || 0) * z);
   const nav = (n) => v.menuOpen && v.menu.webContents.send('pl:menu', { nav: n });
   switch (m.type) {
@@ -267,6 +277,7 @@ ipcMain.on('pl:pad', (e, m) => {
       setMode(cfg.mode === 'mouse' ? 'pad' : 'mouse');
       v.wc.send('pl:state', { ...stateOf(v), toast: MODES[cfg.mode] }); break;
     }
+    case 'browser': if (v.error) openBrowser(v); return;
     case 'retry': if (v.error) v.wc.loadURL(home()).catch(() => {}); break;
   }
   if (!v.cursor || v.menuOpen) return;
