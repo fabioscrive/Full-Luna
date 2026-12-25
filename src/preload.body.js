@@ -63,6 +63,7 @@ if (init) {
   });
 
   if (top) {
+    ipcRenderer.send('pl:rete', navigator.onLine);
     // alcuni fotogrammi disegnati davvero: la grafica risponde
     let frames = 0;
     const paint = () => { if (++frames < 5) requestAnimationFrame(paint); else ipcRenderer.send('pl:painted'); };

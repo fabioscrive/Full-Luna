@@ -24,5 +24,6 @@ for n in 1 2 3 4; do
     *) break ;;
   esac
 done
+pkill -KILL -u "$(id -u)" -f "^$BIN" 2>/dev/null          # nessun pezzo deve restare vivo, o Steam crede che il gioco continui
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/Full-Luna/in-corso"   # la console non si è bloccata
 exit "$code"

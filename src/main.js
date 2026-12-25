@@ -50,7 +50,13 @@ function seen() { if (cfg.unseen) { cfg.unseen = false; save(); mark('prima imma
 function markRunning() {
   try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); const f = fs.openSync(RUNNING, 'w'); fs.writeSync(f, bootId()); fs.fsyncSync(f); fs.closeSync(f); } catch {}
 }
-app.on('before-quit', () => { quitting = true; });
+// Se la chiusura si inceppa (schermo nero), dopo 3 secondi il processo viene terminato da fuori.
+let guard = false;
+function watchdog() {
+  if (guard) return; guard = true;
+  try { require('child_process').spawn('/bin/sh', ['-c', `sleep 3; kill -9 ${process.pid}`], { detached: true, stdio: 'ignore' }).unref(); } catch {}
+}
+app.on('before-quit', () => { quitting = true; watchdog(); });
 app.on('quit', () => {          // si passa di qui comunque: menu, Alt+F4 o chiusura da Steam
   if (!FIRST) return;
   try { fs.unlinkSync(RUNNING); } catch {}
@@ -182,6 +188,18 @@ function applyAgent() {
   for (const v of views.values()) v.wc.setUserAgent(ua);
 }
 
+// Dalla schermata di errore si riprova da soli appena il sito risponde.
+function retryWhenOnline(v) {
+  clearTimeout(v.retry);
+  v.retry = setTimeout(async () => {
+    if (v.win.isDestroyed() || !v.error) return;
+    let ok = false;
+    if (!v.browser) { try { await session.fromPartition('persist:luna').fetch(home(), { method: 'HEAD', signal: AbortSignal.timeout(6000) }); ok = true; } catch {} }
+    if (v.win.isDestroyed() || !v.error) return;
+    if (ok && !v.browser) { mark('rete tornata, riprovo'); v.wc.loadURL(home()).catch(() => {}); } else retryWhenOnline(v);
+  }, 3000);
+}
+
 function wire(win, child) {
   const wc = win.webContents;
   const v = { win, wc, child, menuOpen: false, cursor: false, error: false };
@@ -224,7 +242,10 @@ function wire(win, child) {
     push(v);
   });
   wc.on('dom-ready', () => { wc.setZoomFactor(cfg.zoom); push(v); });
-  wc.on('did-fail-load', (_e, code, _d, _u, isMain) => { if (isMain && code !== -3) wc.loadFile(ERROR); });
+  wc.on('did-fail-load', (_e, code, desc, u, isMain) => {
+    if (!isMain || code === -3) return;
+    mark(`errore ${code} ${desc} su ${parse(u)?.hostname || u}`); wc.loadFile(ERROR); retryWhenOnline(v);
+  });
   wc.on('will-prevent-unload', (e) => e.preventDefault());   // consente home, ricarica e chiusura anche in partita
   wc.on('render-process-gone', () => { if (!win.isDestroyed()) wc.loadURL(home()).catch(() => {}); });
   wc.on('will-navigate', (e) => { if (parse(e.url)?.protocol !== 'https:' && !isAmazon(e.url)) e.preventDefault(); });
@@ -262,6 +283,8 @@ ipcMain.on('pl:init', (e) => {
   e.returnValue = s;
 });
 ipcMain.on('pl:painted', seen);
+let netSaid = null;
+ipcMain.on('pl:rete', (_e, on) => { if (on !== netSaid) { netSaid = on; mark(`rete secondo il sistema: ${on ? 'si' : 'no'}`); } });
 ipcMain.on('pl:pad', (e, m) => {
   const v = views.get(e.sender.id);
   if (!v || v.browser || e.senderFrame !== e.sender.mainFrame || !m) return;
@@ -306,8 +329,7 @@ ipcMain.on('pl:act', (e, id) => { for (const v of views.values()) if (v.menu && 
 let quitting = false;
 function quit() {
   if (quitting) return;
-  quitting = true;
-  save();
+  quitting = true; watchdog(); save();
   const bye = () => app.exit(0);
   setTimeout(bye, 1500);
   const ses = session.fromPartition('persist:luna');

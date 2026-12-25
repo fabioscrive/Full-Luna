@@ -154,6 +154,11 @@ function padShim(opts) {
     'pointermove', 'pointerrawupdate', 'pointerdown', 'pointerup', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'keydown', 'keyup', 'keypress'])
     window.addEventListener(t, swallow, { capture: true, passive: false });
 
+  // In Modalita' Gioco il sistema puo' dire "nessuna rete" anche quando c'e', e il sito si ferma.
+  // Se la rete manca davvero le richieste falliscono comunque: l'indicazione non serve.
+  Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, enumerable: true, get: () => true });
+  window.addEventListener('offline', (e) => { if (e.isTrusted) e.stopImmediatePropagation(); }, true);
+
   // ---- statistiche dello stream ----
   const peers = new Set();
   let statsTimer = null, last = null;
