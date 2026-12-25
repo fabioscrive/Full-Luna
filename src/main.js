@@ -60,10 +60,11 @@ function markRunning() {
   try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); const f = fs.openSync(RUNNING, 'w'); fs.writeSync(f, bootId()); fs.fsyncSync(f); fs.closeSync(f); } catch {}
 }
 // If closing gets stuck (black screen), the process is killed from outside after 3 seconds.
+// The guard leaves as soon as the app is gone: Steam counts it as part of the game.
 let guard = false;
 function watchdog() {
   if (guard) return; guard = true;
-  try { require('child_process').spawn('/bin/sh', ['-c', `sleep 3; kill -9 ${process.pid}`], { detached: true, stdio: 'ignore' }).unref(); } catch {}
+  try { require('child_process').spawn('/bin/sh', ['-c', `for i in $(seq 30); do kill -0 ${process.pid} 2>/dev/null || exit; sleep 0.1; done; kill -9 ${process.pid}`], { detached: true, stdio: 'ignore' }).unref(); } catch {}
 }
 app.on('before-quit', () => { quitting = true; watchdog(); });
 app.on('quit', () => {          // always reached: menu, Alt+F4 or closing from Steam

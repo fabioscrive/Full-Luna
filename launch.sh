@@ -10,7 +10,7 @@ stop_app() {
   stop=1; [ -n "$pid" ] || return
   kill -TERM "$pid" 2>/dev/null
   # if it is still there after 4 seconds, force it
-  ( trap '' TERM INT HUP; sleep 4; kill -0 "$pid" 2>/dev/null || exit; kill -KILL "$pid"; pkill -KILL -u "$(id -u)" -f "^$BIN" 2>/dev/null ) &
+  ( trap '' TERM INT HUP; for i in $(seq 40); do kill -0 "$pid" 2>/dev/null || exit; sleep 0.1; done; kill -KILL "$pid"; pkill -KILL -u "$(id -u)" -f "^$BIN" 2>/dev/null ) &
 }
 trap stop_app TERM INT HUP
 for n in 1 2 3 4; do
