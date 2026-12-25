@@ -1,5 +1,5 @@
 'use strict';
-// Il browser dentro Full-Luna!: barra in alto, pagina al centro, tastiera in basso. Tutto dal pad.
+// The browser inside Full-Luna!: bar at the top, page in the middle, keyboard at the bottom. All from the gamepad.
 const { app, WebContentsView, ipcMain, session, net } = require('electron');
 const fs = require('fs'); const path = require('path');
 const ARM = process.arch === 'arm64';
@@ -9,8 +9,8 @@ const UA = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Geck
 const HOME = 'file://' + path.join(__dirname, 'home.html');
 const CHECK = app.miniTest?.check || 'http://connectivitycheck.gstatic.com/generate_204';
 const PORTAL = app.miniTest?.portal || 'http://neverssl.com/';
-// preferiti e zoom
-const FILE = () => path.join(app.getPath('userData'), 'preferiti.json');
+// favorites and zoom
+const FILE = () => path.join(app.getPath('userData'), 'favorites.json');
 let cfg = { zoom: ARM ? 1.25 : 1, fav: [] };
 try { cfg = { ...cfg, ...JSON.parse(fs.readFileSync(FILE(), 'utf8')) }; } catch {}
 const save = () => { try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(FILE(), JSON.stringify(cfg)); } catch {} };
@@ -21,7 +21,7 @@ const isHome = (u) => u.startsWith('file:') && u.split('#')[0] === HOME;
 const web = (u) => { try { return ['http:', 'https:'].includes(new URL(u).protocol); } catch { return false; } };
 const load = (wc, u) => wc.loadURL(u).catch(() => {});
 
-// ---------- disposizione ----------
+// ---------- layout ----------
 function layout() {
   if (!win || win.isDestroyed()) return;
   const [w, h] = win.getContentSize();
@@ -34,12 +34,12 @@ function refresh() {
   if (!win || !cur) return;
   const wc = cur.view.webContents, url = wc.getURL();
   bar.webContents.send('ui', { url: isHome(url) ? '' : url, title: wc.getTitle(), loading: wc.isLoadingMainFrame(), fav: cfg.fav.some((f) => f.url === url), web: web(url),
-    tabs: tabs.map((t) => ({ id: t.id, title: isHome(t.view.webContents.getURL()) ? 'Inizio' : t.view.webContents.getTitle() || '…', on: t === cur })) });
+    tabs: tabs.map((t) => ({ id: t.id, title: isHome(t.view.webContents.getURL()) ? 'Home' : t.view.webContents.getTitle() || '…', on: t === cur })) });
   if (isHome(url)) wc.send('home', { fav: cfg.fav, online });
 }
 function toast(text) { if (win) bar.webContents.send('ui', { toast: text }); }
 
-// ---------- schede ----------
+// ---------- tabs ----------
 function addTab(url, wc) {
   const prefs = { preload: path.join(__dirname, 'page.js'), partition: 'persist:mini', sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, spellcheck: false };
   const view = wc ? new WebContentsView({ webContents: wc }) : new WebContentsView({ webPreferences: prefs });
@@ -68,13 +68,13 @@ function closeTab(t) {
   if (!tabs.length) return close(); else if (cur === t) show(tabs[Math.max(0, i - 1)]); else { layout(); refresh(); }
 }
 
-// ---------- tastiera ----------
+// ---------- keyboard ----------
 function keyboard(on, wc) {
   if (on) target = wc || target || cur.view.webContents;
   if (kbOpen !== on) { kbOpen = on; kb.webContents.send('kb', { open: on }); layout(); drawCursor(); }
   if (!on) target = null;
 }
-// Un tasto alla volta, in fila: gli accenti seguono un'altra strada e potrebbero arrivare fuori ordine.
+// One key at a time, in a queue: accented letters take another route and could arrive out of order.
 let queue = Promise.resolve();
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 function type(k) { const wc = target; queue = queue.then(() => typeOne(k, wc)).catch(() => {}); }
@@ -88,7 +88,7 @@ async function typeOne(k, wc) {
   else if ([...k].length === 1) { if (k >= ' ' && k <= '~') ev(k === ' ' ? 'Space' : k, k); else { await pause(40); await Promise.race([wc.insertText(k), pause(500)]); await pause(20); } }
 }
 
-// ---------- indirizzi e comandi della barra ----------
+// ---------- addresses and bar commands ----------
 function go(text) {
   text = text.trim(); if (!text) return;
   const local = /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/|$)/.test(text);
@@ -117,24 +117,24 @@ ipcMain.on('bar', (e, m) => {
     case 'tab': { const t = tabs.find((x) => x.id === m.id); if (t) show(t); break; }
     case 'close': { const t = tabs.find((x) => x.id === m.id); if (t) closeTab(t); break; }
     case 'fav': { const url = wc.getURL(); if (!web(url)) break;
-      if (cfg.fav.some((f) => f.url === url)) { cfg.fav = cfg.fav.filter((f) => f.url !== url); toast('Tolta dalla pagina iniziale'); }
-      else { cfg.fav = [...cfg.fav, { url, title: (wc.getTitle() || new URL(url).hostname).slice(0, 40) }].slice(-8); toast('Aggiunta alla pagina iniziale'); }
+      if (cfg.fav.some((f) => f.url === url)) { cfg.fav = cfg.fav.filter((f) => f.url !== url); toast('Removed from the home page'); }
+      else { cfg.fav = [...cfg.fav, { url, title: (wc.getTitle() || new URL(url).hostname).slice(0, 40) }].slice(-8); toast('Added to the home page'); }
       save(); refresh(); break; }
     case 'quit': close(); break;
   }
 });
 ipcMain.on('key', (e, k) => { if (fromUi(e, kb)) type(String(k)); });
 ipcMain.on('home', async (e, m) => {
-  if (!win || !isHome(e.senderFrame?.url || '')) return;                   // solo la nostra pagina iniziale
+  if (!win || !isHome(e.senderFrame?.url || '')) return;                   // only our own home page
   if (m === 'wifi') load(e.sender, PORTAL);
   else if (m === 'address') bar.webContents.send('ui', { focus: true });
-  else if (m === 'clear') { await session.fromPartition('persist:mini').clearStorageData(); await session.fromPartition('persist:mini').clearCache(); toast('Accessi e cookie cancellati'); }
+  else if (m === 'clear') { await session.fromPartition('persist:mini').clearStorageData(); await session.fromPartition('persist:mini').clearCache(); toast('Sign-ins and cookies cleared'); }
   else if (m === 'ready') refresh();
   else if (web(String(m))) load(e.sender, String(m));
 });
 ipcMain.on('edit', (e, on) => { if (cur && e.sender === cur.view.webContents) keyboard(!!on, e.sender); });
 
-// ---------- pad ----------
+// ---------- gamepad ----------
 let src = null, srcAt = 0, prev = {}, lastT = 0, rep = 0, dir = '', dpad = false, combo = 0;
 const viewAt = (x, y) => [kbOpen && kb, bar, cur?.view].filter(Boolean).find((v) => { const b = v.getBounds(); return x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height; });
 function drawCursor() {
@@ -154,7 +154,7 @@ function mouse(typ, extra = {}) {
 ipcMain.on('pad', (e, s) => {
   if (!win) return;
   const now = Date.now();
-  if (e.sender !== src && now - srcAt < 300) return;               // piu' viste leggono lo stesso pad: se ne ascolta una
+  if (e.sender !== src && now - srcAt < 300) return;               // several views read the same gamepad: we listen to one
   src = e.sender; srcAt = now;
   if (!s || !Array.isArray(s.b) || !Array.isArray(s.a) || !cur) return;
   const dt = Math.min(50, now - lastT) / 1000; lastT = now;
@@ -188,7 +188,7 @@ ipcMain.on('pad', (e, s) => {
   if (edge(9) && kbOpen) type('Enter');
 });
 
-// ---------- c'e' una pagina di accesso alla rete? ----------
+// ---------- is there a network sign-in page? ----------
 function probe() {
   return new Promise((ok) => {
     let done = false; const end = (r) => { if (!done) { done = true; ok(r); } };
@@ -202,26 +202,26 @@ async function watchNetwork(turn) {
   const first = online === null, was = online, now = await probe();
   if (!win || win.isDestroyed() || turn !== opened) return;
   online = now;
-  if (online === 'portal' && was !== 'portal' && isHome(cur.view.webContents.getURL())) { toast('La rete chiede di accedere: apro la pagina'); load(cur.view.webContents, PORTAL); }
-  if (online === 'yes' && !first && was !== 'yes') toast('Sei connesso a internet');
+  if (online === 'portal' && was !== 'portal' && isHome(cur.view.webContents.getURL())) { toast('The network asks you to sign in: opening the page'); load(cur.view.webContents, PORTAL); }
+  if (online === 'yes' && !first && was !== 'yes') toast('You are connected to the internet');
   if (online !== was) refresh();
   if (online !== 'yes') setTimeout(watchNetwork, app.miniTest ? 500 : 5000, turn);
 }
 
-// ---------- apertura e chiusura ----------
+// ---------- opening and closing ----------
 let opened = 0, ready = false;
 function setup() {
   if (ready) return; ready = true;
-  const ses = session.fromPartition('persist:mini'); ses.setUserAgent(UA, 'it-IT,it,en'); ses.setSpellCheckerEnabled(false);
+  const ses = session.fromPartition('persist:mini'); ses.setUserAgent(UA, [...new Set([...app.getPreferredSystemLanguages(), 'en-US', 'en'])].filter((l) => /^[a-z]{2,3}(-[A-Z]{2})?$/.test(l)).join(',')); ses.setSpellCheckerEnabled(false);
   ses.setPermissionRequestHandler((_w, p, cb) => cb(p === 'fullscreen')); ses.setPermissionCheckHandler((_w, p) => p === 'fullscreen');
-  ses.on('will-download', (e) => { e.preventDefault(); toast('I download sono disattivati'); });
+  ses.on('will-download', (e) => { e.preventDefault(); toast('Downloads are disabled'); });
 }
 function open(window, onClose) {
   if (win) return;
   setup(); win = window; opts = { onClose }; online = null; opened++; kbOpen = false; target = null; src = null; dir = ''; dpad = false; combo = 0;
-  prev = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [i, true]));   // i tasti ancora premuti dal menu non contano
+  prev = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [i, true]));   // buttons still held from the menu do not count
   pos.on = false;
-  const ui = (f) => { const v = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui.js'), partition: 'interfaccia', sandbox: true, contextIsolation: true } }); v.webContents.loadFile(path.join(__dirname, f)); win.contentView.addChildView(v); return v; };
+  const ui = (f) => { const v = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui.js'), partition: 'ui', sandbox: true, contextIsolation: true } }); v.webContents.loadFile(path.join(__dirname, f)); win.contentView.addChildView(v); return v; };
   bar = ui('bar.html'); kb = ui('kb.html');
   win.on('resize', layout); win.once('closed', gone);
   addTab(HOME); setTimeout(watchNetwork, 300, opened);

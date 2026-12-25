@@ -1,4 +1,4 @@
-// Preload SOLO di test: simula pad vero + pad virtuale di Steam in entrambi i mondi.
+// TEST-ONLY preload: simulates a real gamepad + Steam's virtual gamepad in both worlds.
 const { contextBridge } = require('electron');
 function fake() {
   Object.defineProperty(Navigator.prototype, 'getGamepads', { configurable: true, writable: true, value() {

@@ -1,4 +1,4 @@
-"""Luna piena in proiezione ortografica da una mappa della superficie, piu' icona e copertine Steam."""
+"""Full moon in orthographic projection from a surface map, plus icon and Steam covers."""
 import numpy as np, cv2, os
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -11,8 +11,8 @@ def moon(D):
     c=cv2.remap(m,(lon/(2*np.pi)+.5)*W-.5,(.5-lat/np.pi)*H-.5,cv2.INTER_LANCZOS4,borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     g=c.mean(2); vis=g[R2<.9]; lo,hi=np.percentile(vis,[.5,99.7]); g=np.clip((g-lo)/(hi-lo),0,1)
     g=cv2.GaussianBlur(g.astype(np.float32),(0,0),N/700); g=.27+.78*g**.95
-    b=cv2.GaussianBlur(g,(0,0),N/260); g=g+.05*(g-b)               # nitidezza dei crateri
-    g*= .72+.28*Z**.45                                               # lieve calo al bordo, come al plenilunio
+    b=cv2.GaussianBlur(g,(0,0),N/260); g=g+.05*(g-b)               # crater sharpness
+    g*= .72+.28*Z**.45                                               # slight falloff at the edge, like a real full moon
     rgb=np.stack([g*1.0,g*.975,g*.925],2); a=(R2<=.995).astype(np.float32)
     o=(np.clip(np.dstack([rgb,a]),0,1)*255).astype(np.uint8)
     o[...,:3][R2>.995]=o[...,:3][(R2<.99)].mean(0)*.8
@@ -33,11 +33,11 @@ def text(im,s,size,x,y,anchor='mm',bold=True,col='#f6f3ea'):
     f=ImageFont.truetype('/usr/share/fonts/truetype/google-fonts/Poppins-%s.ttf'%('Bold' if bold else 'Regular'),size)
     ImageDraw.Draw(im).text((x,y),s,font=f,fill=col,anchor=anchor)
 if __name__=='__main__':
-    os.makedirs('../grafica-steam',exist_ok=True); S='../grafica-steam/'
-    moon(640).save('../src/luna.png')
+    os.makedirs('../steam-artwork',exist_ok=True); S='../steam-artwork/'
+    moon(640).save('../src/moon.png')
     ic=put(sky(1024,1024),800,512,512); k=Image.new('L',(1024,1024),0); ImageDraw.Draw(k).rounded_rectangle((0,0,1023,1023),200,fill=255); ic.putalpha(k)
     ic.resize((512,512),Image.LANCZOS).save('icon.png')
-    c=put(sky(600,900),480,300,350); text(c,'Full-Luna!',88,300,720); text(c,'Client non ufficiale per Amazon Luna',24,300,795,bold=False,col='#c9cede'); c.convert('RGB').save(S+'copertina-verticale.png')
-    c=put(sky(920,430),330,215,215); text(c,'Full-Luna!',84,425,195,'lm'); text(c,'Client non ufficiale per Amazon Luna',23,429,268,'lm',False,'#c9cede'); c.convert('RGB').save(S+'copertina-orizzontale.png')
-    put(sky(1920,620),520,1440,310).convert('RGB').save(S+'sfondo.png')
+    c=put(sky(600,900),480,300,350); text(c,'Full-Luna!',88,300,720); text(c,'Unofficial client for Amazon Luna',24,300,795,bold=False,col='#c9cede'); c.convert('RGB').save(S+'cover-portrait.png')
+    c=put(sky(920,430),330,215,215); text(c,'Full-Luna!',84,425,195,'lm'); text(c,'Unofficial client for Amazon Luna',23,429,268,'lm',False,'#c9cede'); c.convert('RGB').save(S+'cover-landscape.png')
+    put(sky(1920,620),520,1440,310).convert('RGB').save(S+'background.png')
     l=Image.new('RGBA',(900,240),(0,0,0,0)); text(l,'Full-Luna!',160,450,120); l.save(S+'logo.png')

@@ -1,4 +1,4 @@
-// ---- preload della pagina di Luna (mondo isolato) ----
+// ---- preload of the Luna page (isolated world) ----
 const { ipcRenderer, contextBridge } = require('electron');
 const init = ipcRenderer.sendSync('pl:init');
 if (init) {
@@ -21,7 +21,7 @@ if (init) {
   function show(el) {
     if (!document.documentElement) return;
     if (!el.isConnected) document.documentElement.append(el);
-    // richiamato di continuo: riporta l'elemento sopra a video a schermo intero e finestre modali
+    // called continuously: keeps the element above fullscreen video and modal dialogs
     try { if (el.matches(':popover-open')) return; el.showPopover(); } catch {}
   }
   document.addEventListener('fullscreenchange', () => { for (const el of [cursor, bar, diag]) { try { el && el.hidePopover(); } catch {} } }, true);
@@ -63,15 +63,15 @@ if (init) {
   });
 
   if (top) {
-    ipcRenderer.send('pl:rete', navigator.onLine);
-    // alcuni fotogrammi disegnati davvero: la grafica risponde
+    ipcRenderer.send('pl:net', navigator.onLine);
+    // a few frames really drawn: graphics are responding
     let frames = 0;
     const paint = () => { if (++frames < 5) requestAnimationFrame(paint); else ipcRenderer.send('pl:painted'); };
     requestAnimationFrame(paint);
     if (init.stats) toPage({ stats: true });
     const prev = {};
     let comboSince = 0, comboDone = false, modeSince = 0, modeDone = false, repeatAt = 0, lastT = performance.now();
-    // Avviso se il pad manca, e pagina di prova: che cosa vede il sistema e che cosa arriva all'app.
+    // Warning when no gamepad is found, and test page: what the system sees and what reaches the app.
     const born = performance.now();
     setInterval(async () => {
       const raw = lib.raw();
@@ -81,10 +81,10 @@ if (init) {
       devices = await ipcRenderer.invoke('pl:devices').catch(() => '?');
       if (!diag) diag = floating({ left: '12px', bottom: '12px', padding: '12px 16px', borderRadius: '8px', maxWidth: '92vw',
         background: 'rgba(12,15,30,.94)', color: '#fff', font: '17px/1.45 sans-serif', whiteSpace: 'pre-wrap' });
-      diag.textContent = (missing ? 'Full-Luna! non vede il pad. Premi un tasto.\nSe non basta: tasto STEAM > impostazioni controller > modello "Gamepad".\n' : 'PROVA PAD\n') +
-        'Pad nel sistema: ' + (devices || 'nessuno') + '\n' +
-        'Pad ricevuti: ' + (raw.map((p) => p.id + (p.mapping ? '' : ' [grezzo]') + (p.on.length ? ' tasti ' + p.on.join(',') : '')).join('\n   ') || 'nessuno') +
-        (ui.padTest ? '\nPassati a Luna: ' + lib.read().length : '');
+      diag.textContent = (missing ? 'Full-Luna! cannot see a gamepad. Press a button.\nIf that does not help: STEAM button > controller settings > "Gamepad" layout.\n' : 'GAMEPAD TEST\n') +
+        'Gamepads in the system: ' + (devices || 'none') + '\n' +
+        'Gamepads received: ' + (raw.map((p) => p.id + (p.mapping ? '' : ' [raw]') + (p.on.length ? ' buttons ' + p.on.join(',') : '')).join('\n   ') || 'none') +
+        (ui.padTest ? '\nPassed to Luna: ' + lib.read().length : '');
       show(diag);
     }, 300);
     const send = (type, data) => ipcRenderer.send('pl:pad', { type, ...data });
@@ -96,16 +96,16 @@ if (init) {
       const edge = (n, v) => { const was = prev[n]; prev[n] = v; return v && !was; };
       const release = (n, v) => { const was = prev['r' + n]; prev['r' + n] = v; return !v && was; };
 
-      // L3 + R3 tenuti: menu
-      // STEAM/guida tenuto un secondo: stessa cosa, se il tasto arriva all'app invece che a Steam
+      // L3 + R3 held: menu
+      // STEAM/guide held for one second: same thing, if the button reaches the app instead of Steam
       const stick = down(10) && down(11);
       if (stick || down(16)) {
         if (!comboSince) comboSince = t;
         if (!comboDone && t - comboSince > (stick ? 500 : 1000)) { comboDone = true; send('menu'); }
-        if (t - comboSince > 3000) { comboSince = t; send('quit'); }   // uscita d'emergenza
+        if (t - comboSince > 3000) { comboSince = t; send('quit'); }   // emergency exit
       } else { comboSince = 0; comboDone = false; }
 
-      // Visualizza + Menu tenuti: passa da controller a mouse e viceversa
+      // View + Menu held: switches between controller and mouse
       if (down(8) && down(9)) {
         if (!modeSince) modeSince = t;
         if (!modeDone && t - modeSince > 500) { modeDone = true; send('mode'); }

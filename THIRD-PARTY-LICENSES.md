@@ -1,7 +1,7 @@
-# Licenze dei componenti di terzi
+# Third-party licenses
 
-- **Electron** (MIT) e **Chromium** (varie licenze, incluso FFmpeg): i testi completi sono in ogni pacchetto, nei file `LICENSE.electron.txt` e `LICENSES.chromium.html` dentro la cartella `app-…`.
-- **Mappa lunare** `build/moon_map.jpg`, da cui è ricavata la grafica: dagli esempi di [three.js](https://github.com/mrdoob/three.js), licenza MIT:
+- **Electron** (MIT) and **Chromium** (various licenses, including FFmpeg): the full texts are in every package, in the files `LICENSE.electron.txt` and `LICENSES.chromium.html` inside the `app-…` folder.
+- **Moon map** `build/moon_map.jpg`, used to make the artwork: from the [three.js](https://github.com/mrdoob/three.js) examples, MIT license:
 
 ```
 The MIT License

@@ -7,7 +7,7 @@ mini.onUi((m) => {
   if (m.toast) { $('m').textContent = m.toast; $('m').className = 'on'; clearTimeout(timer); timer = setTimeout(() => { $('m').className = ''; }, 2200); return; }
   if (m.focus) { u.focus(); u.select(); mini.bar({ do: 'edit' }); return; }
   if (m.url !== url || document.activeElement !== u) { url = m.url; u.value = url; }
-  $('s').textContent = m.url.startsWith('http:') ? 'Non protetto' : '';
+  $('s').textContent = m.url.startsWith('http:') ? 'Not secure' : '';
   $('f').className = m.fav ? 'on' : ''; $('l').className = m.loading ? 'on' : '';
   $('t').className = m.tabs.length > 1 ? 'on' : '';
   $('t').replaceChildren(...m.tabs.map((t) => { const d = document.createElement('div'), s = document.createElement('span'), x = document.createElement('button');
