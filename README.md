@@ -8,6 +8,17 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 > Progetto indipendente: non è affiliato ad Amazon, né approvato o sponsorizzato da Amazon. Amazon e Amazon Luna sono marchi dei rispettivi titolari. L'app non contiene giochi e non sblocca nulla: serve un tuo account con accesso a Luna, e valgono i termini d'uso del servizio.
 
+> ## ⚠️ Armada OS (Retroid Pocket): una sola app per accensione
+>
+> Su Retroid Pocket Mini con Armada OS, in modalità Gioco, la **prima** app aperta dopo l'accensione funziona e si chiude bene. Se poi ne apri una **seconda** (anche la stessa, o [Full-Box!](https://github.com/fabioscrive/Full-Box)), il caricamento può essere lentissimo e **alla chiusura la console può bloccarsi**.
+>
+> - **Prima di aprire un'altra app, o di riaprire questa, riavvia la console.**
+> - Se si è già bloccata, tieni premuto il tasto di accensione per 10-15 secondi, poi riaccendi.
+>
+> La causa non è ancora chiara: può dipendere dalle app o da Armada OS. Su Steam Deck il problema non è stato segnalato.
+>
+> *English: on Armada OS, open only one app per boot. Launching a second one (or the same one again) may load very slowly and freeze the console on exit. Reboot before opening another app.*
+
 ## Cosa fa
 
 - Si avvia dalla libreria di Steam, a schermo intero.
@@ -23,8 +34,9 @@ Client **non ufficiale** e gratuito per usare Amazon Luna su SteamOS e sistemi s
 
 | Dispositivo | Pacchetto | Stato |
 | --- | --- | --- |
-| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con la 1.1.0 |
-| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Funziona**: provata con versioni precedenti, la 1.1.0 è da confermare. Leggi i [consigli](#consigli) |
+| Steam Deck (SteamOS) | `SteamDeck-x86_64` | **Funziona**: provata con versioni precedenti alla 1.1.1 |
+| Steam Machine (SteamOS) | `SteamDeck-x86_64` | Da confermare |
+| Retroid Pocket Mini (Armada OS) | `Retroid-ARM64` | **Funziona con un limite**: provata con la 1.1.1. Apri **una sola app per accensione** (vedi l'avviso sopra) e leggi i [consigli](#consigli) |
 
 ## Installazione
 
@@ -34,8 +46,8 @@ Si fa una volta sola, in **modalità Desktop**. Non serve la password di amminis
 
 Dalla pagina [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest) scarica il file per il tuo dispositivo:
 
-- **Steam Deck o PC:** `Full-Luna-1.1.0-SteamDeck-x86_64.tar.gz`
-- **Retroid Pocket con Armada OS:** `Full-Luna-1.1.0-Retroid-ARM64.tar.gz`
+- **Steam Deck o PC:** `Full-Luna-1.1.1-SteamDeck-x86_64.tar.gz`
+- **Retroid Pocket con Armada OS:** `Full-Luna-1.1.1-Retroid-ARM64.tar.gz`
 
 ### 2. Installa
 
@@ -44,13 +56,13 @@ Apri **Konsole**, incolla il comando per il tuo dispositivo e premi Invio.
 Steam Deck o PC:
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.0-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.1-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 Retroid Pocket con Armada OS:
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.0-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.1-Retroid-ARM64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 Alla fine deve comparire "Installato in …/Applications/Full-Luna".
@@ -107,6 +119,7 @@ Per cancellare anche l'accesso ad Amazon e le impostazioni: `rm -rf ~/.config/Fu
 | Tasti doppi o comandi confusi | Menu > **Comandi: Solo controller** |
 | A e B invertiti | Menu > **Scambia A/B e X/Y** |
 | Video a scatti | Menu > cambia **Video**, poi riavvia l'app |
+| Armada OS: caricamento lentissimo o blocco alla chiusura | Riavvia e apri una sola app per accensione |
 | L'app non si apre | Avviala da Konsole con `~/Applications/Full-Luna/full-luna` e apri una segnalazione in [Issues](https://github.com/fabioscrive/Full-Luna/issues) con il messaggio che vedi |
 
 ## Installation (English)
@@ -114,7 +127,7 @@ Per cancellare anche l'accesso ad Amazon e le impostazioni: `rm -rf ~/.config/Fu
 In Desktop Mode, download the package for your device from [Releases](https://github.com/fabioscrive/Full-Luna/releases/latest), then run in Konsole (use the `Retroid-ARM64` file name on Retroid Pocket with Armada OS):
 
 ```bash
-cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.0-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
+cd "$(xdg-user-dir DOWNLOAD)" && tar -xzf Full-Luna-1.1.1-SteamDeck-x86_64.tar.gz && bash Full-Luna/installa.sh
 ```
 
 In Steam choose **Games > Add a Non-Steam Game > Browse**, show all files, and pick `Applications/Full-Luna/full-luna` in your home folder. In Gaming Mode select the **Gamepad** controller layout. Hold L3 + R3 for the app menu. Tip: connect a mouse and keyboard for the first Luna sign-in. On Armada OS, launching from Gaming Mode may take a while and the app does not rescale in Desktop Mode. Pressing the analog sticks (L3/R3) had no effect in game in earlier versions; 1.0.7 and later include a fix that still needs confirmation.
